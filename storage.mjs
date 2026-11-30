@@ -1,4 +1,5 @@
 import { emptyState, validateState, createInitiative, createLink, setArchived, mergeBackup, toBackup } from "./core.mjs";
+import { DEFAULT_DESIGN } from "./studio.mjs";
 
 export const DATABASE_NAME = "learn-campaign-links";
 
@@ -71,6 +72,54 @@ export class Store {
   createInitiative(input) { return this.transact((state) => createInitiative(state, input)); }
   createLink(input) { return this.transact((state) => createLink(state, input)); }
   setArchived(input) { return this.transact((state) => setArchived(state, input)); }
+  updateLink(id, changes) {
+    return this.transact((state) => {
+      const link = state.links.find((item) => item.id === id);
+      if (!link) throw new Error("Link no longer exists. Refresh and retry.");
+      for (const key of ["title", "notes", "design"]) if (changes[key] !== undefined) link[key] = changes[key];
+      return link;
+    });
+  }
+  saveDesign(id, design) {
+    return this.transact((state) => {
+      const link = state.links.find((item) => item.id === id);
+      if (!link) throw new Error("Link no longer exists. Refresh and retry.");
+      if (JSON.stringify(link.design ?? DEFAULT_DESIGN) !== JSON.stringify(design)) link.design = design;
+      state.settings.design = design;
+      return link;
+    });
+  }
+  deleteLink(id) {
+    return this.transact((state) => { state.links = state.links.filter((item) => item.id !== id); });
+  }
+  clearLinks() { return this.transact((state) => { state.links = []; }); }
+  updateInitiative(id, input) {
+    return this.transact((state) => {
+      const item = state.initiatives.find((entry) => entry.id === id);
+      if (!item) throw new Error("Initiative no longer exists.");
+      item.name = input.name; item.notes = input.notes;
+    });
+  }
+  deleteInitiative(id) {
+    return this.transact((state) => {
+      if (state.links.some((link) => link.initiativeId === id)) throw new Error("This initiative has saved links, including archived links. Delete those records first; campaign keys and shared URLs are not changed.");
+      state.initiatives = state.initiatives.filter((item) => item.id !== id);
+    });
+  }
+  settings(changes) { return this.transact((state) => { Object.assign(state.settings, changes); }); }
+  addAsset(field, item) {
+    return this.transact((state) => {
+      if (!["images", "presets"].includes(field)) throw new Error("Invalid asset collection.");
+      state[field].push(item);
+      if (field === "presets") state.settings.design = item.design;
+    });
+  }
+  deleteAsset(field, id) {
+    return this.transact((state) => {
+      if (!["images", "presets"].includes(field)) throw new Error("Invalid asset collection.");
+      state[field] = state[field].filter((item) => item.id !== id);
+    });
+  }
   importBackup(input) {
     const incoming = validateState(input);
     return this.transact((state) => mergeBackup(state, incoming));

@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests",
-  testMatch: "browser.spec.mjs",
+  testMatch: "*.spec.mjs",
   fullyParallel: true,
   workers: 2,
   retries: 0,

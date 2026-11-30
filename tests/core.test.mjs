@@ -87,8 +87,11 @@ test("old Learn backups and mixed-host backups round-trip without rewriting URLs
       url: "https://learn.github.com/?lang=en&utm_source=newsletter&utm_medium=email&utm_campaign=example&learn_link_id=legacy-link#learn",
     }],
   };
-  assert.deepEqual(parseBackup(toBackup(legacy)), legacy);
-  const state = structuredClone(legacy);
+  const migrated = parseBackup(toBackup(legacy));
+  assert.equal(migrated.version, 2);
+  assert.deepEqual(migrated.links, legacy.links);
+  assert.deepEqual(migrated.initiatives, legacy.initiatives);
+  const state = structuredClone(migrated);
   for (const destination of ["https://portal.github.partners/#/page/universe-2026", "https://example.org/?lang=en#/route?tab=details"]) {
     createLink(state, { ...legacy.links[0], destination });
   }
@@ -172,7 +175,7 @@ test("backup conflicts are detected even when campaign match precedes conflictin
 test("malformed or tampered imports cannot become valid library records", () => {
   const { state, input } = fixture();
   createLink(state, input);
-  for (const value of [null, [], {}, { ...state, version: 2 }, { ...state, updatedAt: "invalid" }, { ...state, initiatives: [null] }, { ...state, links: [null] }]) {
+  for (const value of [null, [], {}, { ...state, version: 99 }, { ...state, updatedAt: "invalid" }, { ...state, initiatives: [null] }, { ...state, links: [null] }]) {
     assert.throws(() => validateState(value));
   }
   assert.throws(() => validateState({ ...state, links: [state.links[0], state.links[0]] }), /duplicate/);

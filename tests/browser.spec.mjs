@@ -49,6 +49,7 @@ async function chooseBackup(page, data) {
 }
 
 async function decodeQr(page, { svg, selector, size }) {
+  if (selector) await expect(page.locator(selector)).toBeVisible();
   const pixels = await page.evaluate(async ({ svg, selector, size }) => {
     const img = selector ? document.querySelector(selector) : new Image();
     const url = svg ? URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })) : null;
@@ -83,7 +84,7 @@ qrTest("automatic branded QR matches the persisted URL for all presets and a cus
   await initiative(page, "QR examples");
   await page.locator("#destination").fill("https://portal.github.partners/?lang=en&tag=one&tag=two&utm_medium=old#/page/universe-2026?tab=overview&next=%2Fwelcome%3Fx%3D1");
   await page.locator("#content").fill("Hero Button");
-  await page.locator("summary").click();
+  await page.locator("#link-form summary").filter({ hasText: "Additional details" }).click();
   await page.locator("#term").fill("Example Segment");
   const cases = [
     ["email", "newsletter", "email"], ["qr", "event", "qr"], ["event", "event", "event"],
@@ -97,8 +98,7 @@ qrTest("automatic branded QR matches the persisted URL for all presets and a cus
       await page.locator("#source").fill(source);
       await page.locator("#medium").fill(medium);
     }
-    await expect(page.locator("#saved-qr-image img")).toHaveCount(0);
-    await expect(page.locator("#saved-qr")).not.toBeVisible();
+    await expect(page.locator("#saved-actions")).not.toBeVisible();
     await save(page, `Example ${medium}`);
     const state = await readLibrary(page);
     const link = state.links[0];
@@ -146,7 +146,7 @@ qrTest("branded QR decoding preserves long supported URLs and correction capacit
   test.setTimeout(180000);
   await start(page);
   await initiative(page);
-  await page.locator("summary").click();
+  await page.locator("#link-form summary").filter({ hasText: "Additional details" }).click();
   await page.locator("#content").fill("a".repeat(100));
   await page.locator("#term").fill("b".repeat(100));
   for (const [length, correction] of [[1273, "H"], [1274, "Q"], [1663, "Q"], [1664, "M"], [2200, "M"]]) {
@@ -205,8 +205,8 @@ qrTest("branded QR stays readable on mobile and in both themes; failures preserv
     HTMLImageElement.prototype.decode = async () => { throw new Error("Synthetic image failure"); };
   });
   await page.locator("#save-link").click();
-  await expect(page.locator("#error")).toContainText("Your link is saved.");
-  await expect(page.locator("#error")).toContainText("Open QR code in Link library to retry");
+  await expect(page.locator("#qr-status")).toContainText("Your link is saved.");
+  await expect(page.locator("#qr-status")).toContainText("Open QR code in Link library to retry");
   await expect(page.locator("#saved-qr")).not.toBeVisible();
   await expect(page.locator("#qr-result")).toBeDisabled();
   await expect(page.locator("#save-link")).toBeDisabled();
@@ -296,7 +296,7 @@ test("guide worked example matches generated URLs and tab changes preserve draft
   await page.locator("#title").fill(values[2]);
   await page.locator("#destination").fill(values[3]);
   await page.locator("#content").fill(values[6]);
-  await expect(page.locator("#preview-url")).toHaveText(example.replace("example-id", "preview"));
+  await expect(page.locator("#preview-url")).toHaveText(example.replace("example-id", await page.locator("#link-id-value").inputValue()));
   await page.locator('[data-view="how-to-use"]').click();
   await page.locator('[data-view="builder"]').click();
   await expect(page.locator("#title")).toHaveValue(values[2]);
@@ -417,7 +417,8 @@ test("first link, presets, validation, QR, copy, inventory, CSV and reload stay 
   const duplicate = (await readLibrary(page)).links[0];
   expect(duplicate.id).not.toBe(original.id);
   await page.locator('[data-view="history"]').click();
-  await expect(page.locator(".link-card img")).toHaveCount(0);
+  await expect(page.locator(".link-card img[onerror]")).toHaveCount(0);
+  await expect(page.locator(".link-card img")).toHaveCount(2);
   await page.locator("#search").fill("<img");
   await expect(page.locator(".link-card")).toHaveCount(1);
   await page.getByRole("button", { name: "Archive", exact: true }).click();
@@ -453,7 +454,7 @@ test("Learning path preset stays consistent through preview, save, filtering, in
   await expect(page.locator("#source")).toHaveValue("learning_path");
   await expect(page.locator("#medium")).toHaveValue("learning_path");
   await expect(page.locator("#preview-url")).toContainText("utm_source=learning_path&utm_medium=learning_path");
-  await expect(page.locator("#preview-url")).toContainText("learn_link_id=preview");
+  await expect(page.locator("#preview-url")).toContainText(`learn_link_id=${await page.locator("#link-id-value").inputValue()}`);
   await page.locator("#source").fill("Example Path");
   await expect(page.locator("#preview-url")).toContainText("utm_source=example_path&utm_medium=learning_path");
   await save(page, "Learning path link");
@@ -510,7 +511,7 @@ for (const destination of [
     const hash = new URL(destination).hash;
     const prefix = destination.includes("?lang=") ? "lang=en&tag=one&tag=two&" : "";
     const expectedUrl = (id) => `https://portal.github.partners/?${prefix}utm_source=newsletter&utm_medium=email&utm_campaign=portal_regression&learn_link_id=${id}${hash}`;
-    await expect(page.locator("#preview-url")).toHaveText(expectedUrl("preview"));
+    await expect(page.locator("#preview-url")).toHaveText(expectedUrl(await page.locator("#link-id-value").inputValue()));
     await save(page, "Portal test link");
     const saved = (await readLibrary(page)).links[0];
     expect(saved.url).toBe(expectedUrl(saved.id));
@@ -592,7 +593,7 @@ test("compatible backups restore locally, merge idempotently and reject invalid 
     bad.links[0].url = "https://example.com/";
     await chooseBackup(restored, bad);
     await expect(restored.locator("#error")).toContainText("does not match");
-    await chooseBackup(restored, { ...source, version: 2 });
+    await chooseBackup(restored, { ...source, version: 99 });
     await expect(restored.locator("#error")).toContainText("version 1");
     expect((await readLibrary(restored)).links).toEqual(source.links);
     await restored.reload();
@@ -610,7 +611,7 @@ test("an import conflict rolls back every earlier record in its transaction", as
     const { buildLink, createInitiative } = await import("./core.mjs");
     const state = await new Store().read();
     createInitiative(state, { name: "New before conflict", campaign: "new_before_conflict" });
-    state.links[0] = { ...state.links[0], ...buildLink({ ...state.links[0], source: "different" }, state, state.links[0].id) };
+    state.links[0] = { ...state.links[0], ...buildLink({ ...state.links[0], source: "different", entered: { ...state.links[0].entered, source: "different" } }, state, state.links[0].id) };
     return state;
   });
   await chooseBackup(page, incoming);

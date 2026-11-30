@@ -1,9 +1,11 @@
+import { buildAdvanced, DEFAULT_DESIGN, BUILTIN_STYLES, validateDesign, validatePng, oneOf, plain } from "./studio.mjs";
+
 const utmKeys = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id", "learn_link_id"];
 export const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 export const MAX_URL_LENGTH = 2200;
 
 export function emptyState() {
-  return { version: 1, initiatives: [], links: [], updatedAt: null };
+  return { version: 2, initiatives: [], links: [], updatedAt: null, settings: { theme: "system", design: structuredClone(DEFAULT_DESIGN) }, presets: [], images: [] };
 }
 
 function text(value, label, max = 100, required = true, multiline = false) {
@@ -52,6 +54,7 @@ function record(value) {
 export function buildLink(input, state, id = crypto.randomUUID()) {
   if (!record(input)) throw new Error("Link details are required.");
   if (!validId(id)) throw new Error("Invalid link ID.");
+  if (input.format === 2 || input.options) return buildAdvanced(input, state, id);
   const initiative = state.initiatives.find((item) => item.id === input.initiativeId);
   if (!initiative) throw new Error("Choose an existing initiative first.");
   const destination = cleanDestination(input.destination);
@@ -81,12 +84,29 @@ export function buildLink(input, state, id = crypto.randomUUID()) {
 }
 
 export function validateState(input) {
-  if (!record(input) || input.version !== 1 || !Array.isArray(input.initiatives) || !Array.isArray(input.links)) {
-    throw new Error("Invalid library format. Expected a version 1 Learn link library.");
+  if (input?.app === "utm-qr-studio") throw new Error("Studio backups use a different format and are not supported. Import a Learn link library version 1 or 2; no records were changed.");
+  if (!record(input) || ![1, 2].includes(input.version) || !Array.isArray(input.initiatives) || !Array.isArray(input.links)) {
+    throw new Error("Invalid library format. Expected a version 1 or 2 Learn link library.");
   }
   if (input.initiatives.length > 1000 || input.links.length > 20000) throw new Error("Library exceeds supported size (1,000 initiatives or 20,000 links).");
   if (input.updatedAt !== null && !validDate(input.updatedAt)) throw new Error("Invalid library save date.");
   const state = emptyState();
+  if (input.version === 2) {
+    if (!record(input.settings) || !Array.isArray(input.presets) || !Array.isArray(input.images) || input.presets.length > 100 || input.images.length > 100) throw new Error("Invalid settings, presets or images.");
+    state.settings = { theme: oneOf(input.settings.theme, ["system", "light", "dark"], "app theme"), design: validateDesign(input.settings.design) };
+    const imageIds = new Set();
+    state.images = input.images.map((image) => {
+      if (!validId(image?.id) || ["github", "none"].includes(image.id) || imageIds.has(image.id)) throw new Error("Invalid or duplicate image ID.");
+      imageIds.add(image.id);
+      return { id: image.id, name: plain(image.name, "Image name", 100, true), data: validatePng(image.data) };
+    });
+    const presetIds = new Set();
+    state.presets = input.presets.map((preset) => {
+      if (!validId(preset?.id) || presetIds.has(preset.id) || Object.hasOwn(BUILTIN_STYLES, preset.id)) throw new Error("Invalid, reserved or duplicate preset ID.");
+      presetIds.add(preset.id);
+      return { id: preset.id, name: plain(preset.name, "Preset name", 100, true), design: validateDesign(preset.design) };
+    });
+  }
   state.updatedAt = input.updatedAt;
   const ids = new Set();
   const campaigns = new Set();
@@ -114,8 +134,12 @@ export function validateState(input) {
     const expected = buildLink(item, state, item.id);
     if (expected.url !== item.url || item.campaign !== expected.campaign) throw new Error("A saved link does not match its parameters.");
     // Only known library fields survive import; unrelated metadata is not retained.
-    state.links.push({ ...expected, createdAt: item.createdAt, archived: item.archived });
+    state.links.push({ ...expected, createdAt: item.createdAt, archived: item.archived,
+      ...(item.design ? { design: validateDesign(item.design) } : {}) });
     ids.add(item.id);
+  }
+  for (const design of [state.settings.design, ...state.presets.map((p) => p.design), ...state.links.map((l) => l.design).filter(Boolean)]) {
+    if (!["github", "none"].includes(design.logo) && !state.images.some((image) => image.id === design.logo)) throw new Error("QR design references a missing image.");
   }
   return state;
 }
@@ -136,7 +160,14 @@ export function createInitiative(state, input) {
 }
 
 export function createLink(state, input) {
-  const link = { ...buildLink(input, state), createdAt: new Date().toISOString(), archived: false };
+  const built = buildLink(input, state, input.format === 2 ? input.recordId : undefined);
+  const existing = state.links.find((link) => link.id === built.id);
+  if (existing) {
+    if (existing.url !== built.url) throw new Error("Link ID conflict. Start a new link.");
+    return existing;
+  }
+  const link = { ...built, createdAt: new Date().toISOString(), archived: false,
+    ...(input.design ? { design: validateDesign(input.design) } : {}) };
   state.links.unshift(link);
   return link;
 }
@@ -150,6 +181,13 @@ export function setArchived(state, input) {
 }
 
 export function mergeBackup(state, incoming) {
+  for (const field of ["images", "presets"]) {
+    for (const item of incoming[field] ?? []) {
+      const existing = state[field].find((entry) => entry.id === item.id);
+      if (existing && JSON.stringify(existing) !== JSON.stringify(item)) throw new Error(`${field} ID conflict. Import cancelled; no data changed.`);
+      if (!existing) state[field].push(item);
+    }
+  }
   const initiativeMap = new Map();
   for (const item of incoming.initiatives) {
     const sameId = state.initiatives.find((entry) => entry.id === item.id);
@@ -163,13 +201,15 @@ export function mergeBackup(state, incoming) {
     const existing = state.links.find((entry) => entry.id === item.id);
     if (existing) {
       if (existing.url !== item.url) throw new Error("Link ID conflict. Import cancelled; no data changed.");
+      if (JSON.stringify(existing.design ?? DEFAULT_DESIGN) !== JSON.stringify(item.design ?? DEFAULT_DESIGN)) throw new Error("Link design conflict. Import cancelled; keep a separate backup or resolve the design difference first.");
       continue;
     }
-    state.links.push({ ...item, initiativeId: initiativeMap.get(item.initiativeId) });
+    state.links.push({ ...item, initiativeId: item.initiativeId ? initiativeMap.get(item.initiativeId) : "" });
     added++;
   }
   state.links.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  return { added, message: `Imported ${added} new links. Existing links were kept unchanged.` };
+  state.settings = structuredClone(incoming.settings);
+  return { added, message: `Imported ${added} new links and backup preferences. Existing links were kept unchanged.` };
 }
 
 export function parseBackup(json) {
@@ -189,7 +229,7 @@ export function toBackup(state) {
 }
 
 export function toCsv(state) {
-  const headers = ["id", "title", "initiative", "source", "medium", "campaign", "content", "term", "destination", "url", "created_at", "archived", "clicks", "tracking_status", "notes"];
+  const headers = ["id", "title", "initiative", "source", "medium", "campaign", "content", "term", "destination", "url", "created_at", "archived", "clicks", "tracking_status", "notes", "utm_id", "custom_parameters", "link_id", "short_url", "short_status", "qr_design"];
   const cell = (value) => {
     let string = String(value ?? "");
     if (/^\s*[=+\-@]/.test(string)) string = `'${string}`;
@@ -197,9 +237,11 @@ export function toCsv(state) {
   };
   const names = new Map(state.initiatives.map((item) => [item.id, item.name]));
   const rows = state.links.map((link) => [
-    link.id, link.title, names.get(link.initiativeId),
+    link.id, link.title, names.get(link.initiativeId) || "No initiative",
     link.source, link.medium, link.campaign, link.content, link.term, link.destination,
-    link.url, link.createdAt, link.archived, "", "not_connected", link.notes,
+    link.url, link.createdAt, link.archived, "", "not_connected", link.notes, link.campaignId,
+    JSON.stringify(link.custom ?? []), JSON.stringify(link.linkId ?? (link.format === 2 ? null : { key: "learn_link_id", value: link.id })),
+    link.short ? `https://gh.io/${link.short}` : "", link.short ? "unverified" : "", JSON.stringify(link.design ?? DEFAULT_DESIGN),
   ]);
   return "\uFEFF" + [headers, ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
 }

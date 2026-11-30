@@ -16,11 +16,12 @@ The navigation is **How to use | Create link | Link library | Initiatives |
 Dashboard**. The main site still opens **Create link** by default; the direct
 guide URL opens **How to use**, including after a refresh.
 
-1. Create an initiative with a unique campaign key.
+1. Enter a campaign, or create/select an optional initiative with a fixed campaign key.
 2. Enter any HTTPS destination (`https://learn.github.com/` remains the default),
    choose an email, QR, event, social, partner, or learning path preset, and describe the placement.
-3. Generate and save: the saved URL and matching green QR code with the GitHub mark
-   appear together automatically. Select **Copy link** or **Download SVG**.
+3. Review the exact URL and green QR preview, then **Generate & save link**.
+   The preview already contains the final ID. **Copy link**, **Download SVG**,
+   **Download PNG** and **Copy image** also save that record once.
    Scan-test codes before distributing or printing, retaining the white border.
 
 Every saved link gets a QR code, across all six presets and custom channels.
@@ -29,7 +30,7 @@ Rendering or downloading a QR never switches the medium to `qr`, changes any
 labels or the unique ID, or creates another record. **QR code** in Link library
 uses the same rendering for existing saved URLs.
 
-QRs use square green modules, darker finder patterns, a white four-module quiet
+By default, QRs use square green modules, darker finder patterns, a white four-module quiet
 zone, and a small centered GitHub mark on white. The 2,200-character URL limit is
 unchanged: byte-mode error correction is H up to 1,273 characters, Q up to 1,663,
 and M for longer URLs. The logo backing is capped at 17, 13, or 11 modules
@@ -45,11 +46,73 @@ The **Learning path** preset sets `utm_medium=learning_path` and defaults the
 source to `learning_path`. As with every preset, you can edit the source before
 saving. The channel is also available as a suggestion in the Channel field.
 
-Source, medium, campaign, content, and term are lowercased; spaces become
-underscores. Every saved link includes a unique `learn_link_id`. Existing standard
-UTM fields and `learn_link_id` before `#` are replaced; other query parameters and
-full hash routes, including their own query strings, are preserved. Generated
-URLs open the destination directly.
+Defaults lowercase values and replace spaces with underscores, with
+`learn_link_id` enabled. Hyphen, trim-only and unchanged formatting are optional.
+Add `utm_id`, up to 20 custom parameters, or configure/disable the link-ID key and
+value. Internal record IDs remain independent. Existing-label modes: Learn
+default (replace standard UTMs and Learn ID), replace entered fields only, keep
+existing/fill missing, or strip every `utm_*` before applying fields. An explicit
+action moves existing UTMs into fields. Unrelated query parameters and full hash
+routes remain intact. A selected initiative's fixed campaign cannot conflict
+with a kept destination campaign. The QR-distribution checkbox changes medium
+only when explicitly selected; image generation never changes it.
+
+**Open** reopens a saved URL/ID exactly. Editing builder fields creates a new record;
+**Edit details** changes only title/notes, and **Save QR design to this link**
+updates only image settings. Download/copy again without edits does not create
+another record. Titles/notes are optional. **New link** starts a fresh draft.
+
+## QR studio and image checker
+
+App theme and QR theme each support System/Light/Dark independently. QR themes
+have separate light/dark palettes. Built-in green/high-contrast/Mono styles and
+saved custom presets include module/finder/center/background colors, six module
+shapes, three finder shapes, two finder-center shapes, quiet zone, error correction
+and center-image settings. The default quiet zone is four modules.
+
+Automatic correction uses H/Q/M according to byte capacity without lowering the
+2,200-character URL limit; forcing L/M/Q/H fails explicitly if the payload cannot
+fit. A small preview can be too dense to scan. The local jsQR decoder compares
+actual rasterized output at 256, 512 and 800 px to the complete payload, with
+contrast, coverage and border guidance. No automatic contrast manipulation hides
+a failed scan. Passing checks do not guarantee every camera, size or material.
+
+Use the licensed GitHub mark, no logo, or a local PNG/JPEG/WebP/SVG up to 10 MB.
+Upload/drop/paste within the image area, trim transparent edges, choose saved
+images, backdrop (circle/rounded square/square/none), tint, size and padding.
+Images are validated **before decode**, limited to 8192 px per side / 16 MP,
+flattened to PNG up to 512 px and stored locally. SVG is allowlisted: no scripts,
+event handlers, styles, external references, entities, fonts or embedded active
+content. Unsupported SVG should be flattened to PNG externally first. Referenced
+images cannot be deleted while used by records, presets or saved preferences.
+
+PNG/SVG/image clipboard use the selected 512/800/1024/2048 px size. Export snapshots
+are guarded against stale URL/style changes. Image clipboard depends on browser
+support and permission; failures are explicit, with downloads as an alternative.
+The existing-image checker accepts PNG/JPEG/WebP/GIF/SVG locally (GIF first frame).
+It displays decoded text and UTM values without navigation; loading a safe HTTPS
+URL into a fresh builder draft requires an explicit action.
+
+## Manual gh.io workflow
+
+Enter a slug or existing HTTPS gh.io URL. Suggestions and the manual open/check
+link are **not** availability/creation verification; all entries remain
+unverified. Choose Tagged URL or the candidate short URL as the QR payload.
+Verify that a short URL exists and redirects correctly before distributing it.
+The following commands are copied as text, never sent or executed:
+
+```text
+.shorten TAGGED_URL to BACK_HALF
+.shorten edit https://gh.io/BACK_HALF to TAGGED_URL
+.shorten report https://gh.io/BACK_HALF
+.shorten report https://gh.io/BACK_HALF between YYYY-MM-DD and YYYY-MM-DD --datewise
+```
+
+An authorized Slack workspace with shorten-chatops is required. Both report
+dates must be present or both blank. Direct short-link creation/retargeting,
+automatic availability and click-report fetching are unavailable on this static
+public website (also unavailable directly in the reference public Studio).
+No tokens, proxy or service endpoints are included.
 
 All HTTPS hosts are supported, including
 `https://portal.github.partners/#/page/universe-2026`. Tracking parameters are
@@ -60,6 +123,8 @@ https://portal.github.partners/?utm_source=example&utm_medium=email&utm_campaign
 ```
 
 Non-HTTPS schemes, embedded credentials, and nondefault ports are rejected.
+For HTTP input, **Switch to HTTPS** explicitly updates the draft scheme; it does
+not verify that the destination supports HTTPS or alter any saved record.
 Explicit HTTPS port 443 is accepted and normalized away. Supporting a host does
 not verify its safety or whether its analytics reads these parameters; check
 that you trust the destination before sharing. The tool does not visit or
@@ -67,7 +132,12 @@ validate the destination's content or sign-in behavior.
 
 Search and filter saved links, group them by initiative, duplicate a record to
 create a new ID, or archive and restore records. Archiving does **not** revoke the
-URL. The dashboard reports link inventory, not traffic.
+URL. Delete/clear-library require confirmation and remove local records only.
+Initiative metadata is editable but keys are fixed; referenced initiatives
+cannot be deleted. No-initiative links appear in filters and active coverage.
+Dashboard totals include saved/active/archived/initiatives/gh.io and active
+channel/initiative counts, never traffic. Library Copy report generates the
+manual gh.io command.
 
 ## Your library and backups
 
@@ -87,14 +157,20 @@ regularly**, and keep them in a location appropriate for your campaign data.
 Changing the site's origin does not migrate your library; export first and
 import on the new site.
 
-- **Download backup** saves the complete version 1 JSON library.
+- **Download backup** saves the complete version 2 JSON library, including QR
+  designs, custom fields, short-link candidates, settings, images and presets.
 - **Import backup** validates a local file and asks before merging. Existing
-  records are kept unchanged. Campaign keys are matched, conflicting IDs are
+  records are kept unchanged. Campaign keys are matched, conflicting IDs or QR designs are
   rejected atomically, and repeat imports do not create duplicate links.
-  Version 1 exports from the original local link manager are compatible.
+  Version 1 exports from this website and the original local link manager are
+  migrated on read without changing URLs or IDs. The next successful write
+  persists version 2 atomically; failed migrations never overwrite the database.
   Existing Learn links, IDs, and URLs stay unchanged; no migration is needed
   for libraries containing both Learn and other HTTPS destinations.
-  Only known library fields are retained.
+  Only known library fields are retained. Backup preferences are restored;
+  conflicting image/preset IDs are rejected atomically. Studio's differently
+  shaped `app: utm-qr-studio` backups are explicitly unsupported, not silently
+  imported with lost fields. Keep using Learn backups for preservation/transfer.
 - **Export all CSV** includes every link, including archived records and notes.
   Spreadsheet formula prefixes are neutralized. Click counts stay blank.
 
@@ -107,7 +183,9 @@ silently replaced with an empty library or claimed to be saved.
 Limits: 1,000 initiatives, 20,000 links, and **20 MB for the complete formatted
 JSON backup**, whichever is reached first. Writes that would exceed the backup
 limit are rejected, keeping the library restorable. Imports are capped at 20 MB.
-Generated URLs are capped at 2,200 characters for QR capacity.
+Generated URLs are capped at 2,200 characters for QR capacity. Additional limits:
+100 saved images and 100 presets; 1.5 MB maximum encoded PNG per stored image;
+all images/presets count toward the same 20 MB complete backup limit.
 
 ## Privacy
 
@@ -144,7 +222,7 @@ are not the same as camera recognition.
 ## Development and checks
 
 Production consists only of `index.html`, `styles.css`, `app.mjs`, `core.mjs`,
-`storage.mjs`, `qr.mjs`, `favicon.svg`, and the QR/icon vendors. The optional development tools
+`storage.mjs`, `studio.mjs`, `images.mjs`, `qr.mjs`, `favicon.svg`, and the QR/icon/decoder vendors. The optional development tools
 require a current Node.js LTS release:
 
 ```sh
@@ -166,8 +244,10 @@ clipboard errors, storage failures, text safety,
 responsive layouts, guide navigation and example accuracy, and the absence of
 campaign-data network requests.
 
-The test-only decoder is pinned to the official jsQR repository commit containing
-the prebuilt 1.4.0 distribution. It is not shipped to or loaded by the website.
+The Apache-2.0 jsQR 1.4.0 decoder is pinned to its official repository commit and
+bundled locally for quality checks/checker. Its license and SHA-256 are in
+`vendor/jsqr-LICENSE` and `dependencies.json`. Test decoding also uses the pinned
+independent package. No reference Studio application source or branding was copied.
 
 To run the same browser checks against a deployment without modifying anyone's
 existing browser library:
