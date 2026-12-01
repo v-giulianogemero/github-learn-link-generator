@@ -1,4 +1,4 @@
-import { validatePng } from "./studio.mjs";
+import { validatePng } from "./studio.mjs?v=9dc9b02e86b0";
 
 const MAX_FILE = 10 * 1024 * 1024;
 const MAX_PIXELS = 16 * 1024 * 1024;

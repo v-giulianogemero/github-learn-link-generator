@@ -1,6 +1,6 @@
-import { qrcode } from "./vendor/qrcode.mjs";
-import { githubMarkPath, githubMarkLicense } from "./vendor/github-mark.mjs";
-import { validateDesign, validatePng } from "./studio.mjs";
+import { qrcode } from "./vendor/qrcode.mjs?v=ea91d7118a53";
+import { githubMarkPath, githubMarkLicense } from "./vendor/github-mark.mjs?v=9d9e4d795c7d";
+import { validateDesign, validatePng } from "./studio.mjs?v=9dc9b02e86b0";
 
 function box(x, y, size, radius = 0, fill = "") {
   return `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${radius}"${fill ? ` fill="${fill}"` : ""}/>`;

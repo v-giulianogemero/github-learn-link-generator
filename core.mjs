@@ -1,4 +1,4 @@
-import { buildAdvanced, DEFAULT_DESIGN, BUILTIN_STYLES, validateDesign, validatePng, oneOf, plain } from "./studio.mjs";
+import { buildAdvanced, DEFAULT_DESIGN, BUILTIN_STYLES, validateDesign, validatePng, oneOf, plain } from "./studio.mjs?v=9dc9b02e86b0";
 
 const utmKeys = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id", "learn_link_id"];
 export const MAX_BACKUP_BYTES = 20 * 1024 * 1024;

@@ -1,8 +1,8 @@
-import { buildLink, emptyState, MAX_BACKUP_BYTES, parseBackup, toBackup, toCsv } from "./core.mjs";
-import { Store, DATABASE_NAME } from "./storage.mjs";
-import { createQr } from "./qr.mjs";
-import { DEFAULT_DESIGN, BUILTIN_STYLES, UTM_FIELDS, validateDesign, safeDestination } from "./studio.mjs";
-import { logoData, decodeCanvas, svgCanvas, pngBlob, verifyStoredImage } from "./images.mjs";
+import { buildLink, emptyState, MAX_BACKUP_BYTES, parseBackup, toBackup, toCsv } from "./core.mjs?v=dc10762c9bb2";
+import { Store, DATABASE_NAME } from "./storage.mjs?v=452e5f8b5f67";
+import { createQr } from "./qr.mjs?v=55a6c25bba24";
+import { DEFAULT_DESIGN, BUILTIN_STYLES, UTM_FIELDS, validateDesign, safeDestination } from "./studio.mjs?v=9dc9b02e86b0";
+import { logoData, decodeCanvas, svgCanvas, pngBlob, verifyStoredImage } from "./images.mjs?v=cecd84a4e7db";
 
 const $ = (id) => document.getElementById(id);
 const store = new Store();
@@ -11,7 +11,7 @@ const presets = {
   email: ["newsletter", "email"],
   qr: ["event", "qr"],
   event: ["event", "event"],
-  social: ["linkedin", "social"],
+  social: ["social", "linkedin"],
   partner: ["partner", "referral"],
   learning_path: ["learning_path", "learning_path"],
   skills: ["skills", "skills"],
@@ -157,13 +157,19 @@ function draft() {
 }
 function currentLink() { return savedLink ?? buildLink(draft(), library, draftId); }
 
+function presetValues(node) {
+  const values = Object.hasOwn(presets, node.dataset.preset) ? presets[node.dataset.preset] : null;
+  if (!values) throw new Error("This channel preset is unavailable in the loaded app version. Reload the page without clearing site data.");
+  return values;
+}
+
 function updateCampaignHint() {
   const initiative = library.initiatives.find((item) => item.id === $("initiativeId").value);
   $("campaign-hint").textContent = initiative ? `utm_campaign = ${initiative.campaign}` : "An initiative keeps related links under one utm_campaign.";
   if (initiative) $("campaign").value = initiative.campaign;
   $("campaign").readOnly = Boolean(initiative);
   for (const node of document.querySelectorAll("[data-preset]")) {
-    const active = presets[node.dataset.preset][1] === $("medium").value;
+    const active = presetValues(node)[1] === $("medium").value;
     node.classList.toggle("active", active);
     node.setAttribute("aria-pressed", String(active));
   }
@@ -696,10 +702,10 @@ document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click",
 window.addEventListener("popstate", () => showView(location.hash.slice(1), false));
 window.addEventListener("hashchange", () => showView(location.hash.slice(1), false));
 document.querySelectorAll("[data-close]").forEach((node) => node.addEventListener("click", () => $(node.dataset.close).close()));
-document.querySelectorAll("[data-preset]").forEach((node) => node.addEventListener("click", () => {
-  [$("source").value, $("medium").value] = presets[node.dataset.preset];
+document.querySelectorAll("[data-preset]").forEach((node) => node.addEventListener("click", () => run(() => {
+  [$("source").value, $("medium").value] = presetValues(node);
   schedulePreview();
-}));
+})));
 for (const id of ["add-initiative", "initiative-new"]) $(id).addEventListener("click", () => openInitiative($(id)));
 $("dashboard-connect").addEventListener("click", () => openDialog("tracking-dialog", $("dashboard-connect")));
 for (const id of ["search", "filter-initiative", "filter-medium", "include-archived"]) $(id).addEventListener("input", () => {

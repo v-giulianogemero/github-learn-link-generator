@@ -10,10 +10,10 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>GitHub Learn campaign links | Unofficial tool</title>
-  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css">
-  <script src="./vendor/jsqr.js" defer></script>
-  <script type="module" src="./app.mjs"></script>
+  <link rel="icon" href="./favicon.svg?v=4b4a47b06b78" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=e7fa783785bd">
+  <script src="./vendor/jsqr.js?v=3325b0888fa4" defer></script>
+  <script type="module" src="./app.mjs?v=5cb9986d44c2"></script>
 </head>
 <body>
   <a class="skip-link" href="#workspace">Skip to workspace</a>
@@ -57,7 +57,7 @@
           <div><dt>Email</dt><dd>Newsletters or email messages. Defaults: Source <code>newsletter</code>, Channel <code>email</code>.</dd></div>
           <div><dt>QR code</dt><dd>Scannable posters or handouts. Defaults: Source <code>event</code>, Channel <code>qr</code>.</dd></div>
           <div><dt>Event</dt><dd>Event communications or materials. Defaults: Source <code>event</code>, Channel <code>event</code>.</dd></div>
-          <div><dt>Social</dt><dd>Social posts. Defaults: Source <code>linkedin</code>, Channel <code>social</code>. Change Source for another platform.</dd></div>
+          <div><dt>Social</dt><dd>Social posts. Defaults: Source <code>social</code>, Channel <code>linkedin</code>. Both fields stay editable for other platforms. Previously saved labels are unchanged.</dd></div>
           <div><dt>Partner</dt><dd>Partner referrals. Defaults: Source <code>partner</code>, Channel <code>referral</code>. Change Source to a useful partner label.</dd></div>
           <div><dt>Learning path</dt><dd>Links shared within a learning path. Defaults: Source <code>learning_path</code>, Channel <code>learning_path</code>. Change Source to describe the path if useful.</dd></div>
           <div><dt>Skills</dt><dd>Links shared through GitHub Skills. Defaults: Source <code>skills</code>, Channel <code>skills</code>. Both fields stay editable.</dd></div>
@@ -121,7 +121,7 @@
             </div></div>
             <div class="two-col">
               <div class="field"><label for="source">Source <span>utm_source</span></label><input id="source" name="source" value="newsletter" placeholder="e.g. newsletter, event, linkedin" maxlength="100" spellcheck="false" required><small>Where the link is distributed.</small></div>
-              <div class="field"><label for="medium">Channel <span>utm_medium</span></label><input id="medium" name="medium" value="email" list="mediums" maxlength="100" spellcheck="false" required><datalist id="mediums"><option value="email"><option value="qr"><option value="event"><option value="social"><option value="referral"><option value="learning_path"><option value="skills"></datalist><small>How people discover it.</small></div>
+              <div class="field"><label for="medium">Channel <span>utm_medium</span></label><input id="medium" name="medium" value="email" list="mediums" maxlength="100" spellcheck="false" required><datalist id="mediums"><option value="email"><option value="qr"><option value="event"><option value="linkedin"><option value="social"><option value="referral"><option value="learning_path"><option value="skills"></datalist><small>How people discover it.</small></div>
             </div>
             <div class="field"><label for="content">Placement <span>utm_content &middot; optional</span></label><input id="content" name="content" placeholder="e.g. hero_button, booth_poster, follow_up" maxlength="100" spellcheck="false"><small>Use distinct placements for links in the same campaign.</small></div>
             <label class="check"><input id="medium-qr" type="checkbox"> This link is for QR distribution (set Channel to qr)</label>

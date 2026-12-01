@@ -233,8 +233,8 @@ test("QR supports normal and exactly maximum-length accepted URLs", () => {
 test("production code has relative assets and no local app or backend dependencies", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(html, /connect-src 'none'/);
-  assert.match(html, /src="\.\/app.mjs"/);
-  assert.match(html, /href="\.\/styles.css"/);
+  assert.match(html, /src="\.\/app.mjs\?v=[a-f0-9]{12}"/);
+  assert.match(html, /href="\.\/styles.css\?v=[a-f0-9]{12}"/);
   for (const file of ["app.mjs", "core.mjs", "storage.mjs", "qr.mjs", "vendor/github-mark.mjs", "index.html", "styles.css", "README.md"]) {
     const source = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
     assert.doesNotMatch(source, /\/Users\/|api\/library|api\/links|@github\/copilot-sdk/i);

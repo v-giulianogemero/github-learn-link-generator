@@ -1,5 +1,5 @@
-import { emptyState, validateState, createInitiative, createLink, setArchived, mergeBackup, toBackup } from "./core.mjs";
-import { DEFAULT_DESIGN } from "./studio.mjs";
+import { emptyState, validateState, createInitiative, createLink, setArchived, mergeBackup, toBackup } from "./core.mjs?v=dc10762c9bb2";
+import { DEFAULT_DESIGN } from "./studio.mjs?v=9dc9b02e86b0";
 
 export const DATABASE_NAME = "learn-campaign-links";
 

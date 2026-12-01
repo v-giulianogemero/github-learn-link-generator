@@ -1,14 +1,15 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import jsQR from "jsqr";
+import { loadedModuleUrl } from "./browser-modules.mjs";
 
 const qrTest = test.extend({ deviceScaleFactor: 2 });
 
 async function readLibrary(page) {
-  return page.evaluate(async () => {
-    const { Store } = await import("./storage.mjs");
+  return page.evaluate(async (url) => {
+    const { Store } = await import(url);
     return new Store().read();
-  });
+  }, await loadedModuleUrl(page, "storage.mjs"));
 }
 
 async function start(page) {
@@ -88,7 +89,7 @@ qrTest("automatic branded QR matches the persisted URL for all presets and a cus
   await page.locator("#term").fill("Example Segment");
   const cases = [
     ["email", "newsletter", "email"], ["qr", "event", "qr"], ["event", "event", "event"],
-    ["social", "linkedin", "social"], ["partner", "partner", "referral"],
+    ["social", "social", "linkedin"], ["partner", "partner", "referral"],
     ["learning_path", "learning_path", "learning_path"], ["skills", "skills", "skills"], [null, "example_custom", "community"],
   ];
   const svgs = new Map();
@@ -367,7 +368,7 @@ test("first link, presets, validation, QR, copy, inventory, CSV and reload stay 
     if (!request.url().startsWith("blob:")) requests.push({ url: request.url(), method: request.method() });
   });
   await initiative(page);
-  for (const [preset, source, medium] of [["email", "newsletter", "email"], ["qr", "event", "qr"], ["event", "event", "event"], ["social", "linkedin", "social"], ["learning_path", "learning_path", "learning_path"], ["skills", "skills", "skills"], ["partner", "partner", "referral"]]) {
+  for (const [preset, source, medium] of [["email", "newsletter", "email"], ["qr", "event", "qr"], ["event", "event", "event"], ["social", "social", "linkedin"], ["learning_path", "learning_path", "learning_path"], ["skills", "skills", "skills"], ["partner", "partner", "referral"]]) {
     await page.locator(`[data-preset="${preset}"]`).click();
     await expect(page.locator("#source")).toHaveValue(source);
     await expect(page.locator("#medium")).toHaveValue(medium);
@@ -440,9 +441,10 @@ test("first link, presets, validation, QR, copy, inventory, CSV and reload stay 
   expect(errors).toEqual([]);
 });
 
-for (const [name, medium, customSource] of [
-  ["Learning path", "learning_path", "Example Path"],
-  ["Skills", "skills", "Example Skills"],
+for (const [name, defaultSource, medium, customSource] of [
+  ["Learning path", "learning_path", "learning_path", "Example Path"],
+  ["Skills", "skills", "skills", "Example Skills"],
+  ["Social", "social", "linkedin", "Example Social"],
 ]) {
   test(`${name} preset stays consistent through preview, save, filtering, inventory and backups`, async ({ page, browser, baseURL }) => {
     await start(page);
@@ -456,9 +458,9 @@ for (const [name, medium, customSource] of [
     await preset.click();
     await expect(preset).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator('[data-preset="email"]')).toHaveAttribute("aria-pressed", "false");
-    await expect(page.locator("#source")).toHaveValue(medium);
+    await expect(page.locator("#source")).toHaveValue(defaultSource);
     await expect(page.locator("#medium")).toHaveValue(medium);
-    await expect(page.locator("#preview-url")).toContainText(`utm_source=${medium}&utm_medium=${medium}`);
+    await expect(page.locator("#preview-url")).toContainText(`utm_source=${defaultSource}&utm_medium=${medium}`);
     await expect(page.locator("#preview-url")).toContainText(`learn_link_id=${await page.locator("#link-id-value").inputValue()}`);
     await page.locator("#medium").fill("Community Class");
     await expect(preset).toHaveAttribute("aria-pressed", "false");

@@ -47,6 +47,11 @@ The **Skills** preset defaults both to `skills` (`utm_source=skills` and
 `utm_medium=skills`). As with every preset, both fields remain editable before
 saving. Both channels are also available as suggestions in the Channel field.
 
+The **Social** preset uses Source `social` and Channel `linkedin`. The labels still
+mean `utm_source` and `utm_medium`; both remain editable. Existing links, including
+older Source `linkedin` / Channel `social` records, keep their exact URLs and labels.
+Channel filters and dashboard groups use the actual saved Channel value.
+
 Defaults lowercase values and replace spaces with underscores, with
 `learn_link_id` enabled. The normal form automatically replaces old standard
 tracking tags. **Advanced settings (optional)** starts collapsed and contains
@@ -216,6 +221,7 @@ require a current Node.js LTS release:
 
 ```sh
 npm ci
+npm run version:assets
 npm test
 npx playwright install chromium webkit
 npm run test:browser
@@ -250,7 +256,20 @@ SITE_URL=https://v-giulianogemero.github.io/github-learn-link-generator/ npm run
 Publish this public repository from **Settings > Pages > Deploy from a branch >
 main > / (root)** with HTTPS enforced. `.nojekyll` enables direct static serving.
 All application asset paths are relative, so the repository subpath works
-without rewriting URLs. There is no build or secrets configuration.
+without rewriting URLs. There is no bundler or secrets configuration.
+
+After changing browser code, styles, vendors or HTML asset references, run
+`npm run version:assets` and commit its changes. This dependency-free command adds
+content hashes to asset URLs throughout the ES-module import graph and HTML.
+Changed dependencies update their importers' hashes, so a new page does not reuse
+an old script from the Pages/browser cache. `npm test` rejects outdated hashes.
+Preset selection and pressed-state handling share the same validated defaults.
+The button markup remains compatible with previously cached HTML.
+
+After a deployment, an already-open page may still run its previous release.
+Reload it to get the new page; if necessary, use a hard refresh (Cmd+Shift+R on
+macOS or Ctrl+Shift+R on Windows/Linux). **Do not clear site data**: refreshing
+does not delete your library, but clearing site data does.
 
 Commit and push to `main` normally, without force-pushing. Check the Pages build
 and deployed assets before announcing an update. Never commit browser exports,

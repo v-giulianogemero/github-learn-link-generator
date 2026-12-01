@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs",
+    "test": "node scripts/version-assets.mjs --check && node --test tests/*.test.mjs",
+    "version:assets": "node scripts/version-assets.mjs",
     "test:browser": "playwright test",
     "serve": "node tests/serve.mjs"
   },

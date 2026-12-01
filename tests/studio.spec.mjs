@@ -1,11 +1,14 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { loadedModuleUrl } from "./browser-modules.mjs";
 
 async function start(page) {
   await page.goto("./");
   await expect(page.locator("#title")).toBeEnabled();
 }
-async function state(page) { return page.evaluate(async () => new (await import("./storage.mjs")).Store().read()); }
+async function state(page) {
+  return page.evaluate(async (url) => new (await import(url)).Store().read(), await loadedModuleUrl(page, "storage.mjs"));
+}
 async function fill(page) {
   await page.locator("#campaign").fill("Example Campaign");
   await page.locator("#destination").fill("https://example.com/?lang=en#/route?tab=overview");
@@ -18,14 +21,14 @@ async function download(page, selector) {
   return { bytes: await readFile(await result.path()), name: result.suggestedFilename() };
 }
 async function decodedSvg(page, bytes, size = 800) {
-  return page.evaluate(async ({ svg, size }) => {
-    const { svgCanvas, decodeCanvas } = await import("./images.mjs");
+  return page.evaluate(async ({ svg, size, url }) => {
+    const { svgCanvas, decodeCanvas } = await import(url);
     return decodeCanvas(await svgCanvas(svg, size));
-  }, { svg: bytes.toString(), size });
+  }, { svg: bytes.toString(), size, url: await loadedModuleUrl(page, "images.mjs") });
 }
 async function decodedPng(page, bytes) {
-  return page.evaluate(async (data) => {
-    const { decodeCanvas } = await import("./images.mjs");
+  return page.evaluate(async ({ data, url }) => {
+    const { decodeCanvas } = await import(url);
     const image = new Image();
     image.src = `data:image/png;base64,${data}`;
     await image.decode();
@@ -33,7 +36,7 @@ async function decodedPng(page, bytes) {
     canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
     canvas.getContext("2d").drawImage(image, 0, 0);
     return decodeCanvas(canvas);
-  }, bytes.toString("base64"));
+  }, { data: bytes.toString("base64"), url: await loadedModuleUrl(page, "images.mjs") });
 }
 async function png(page, color = "#c22", mime = "image/png") {
   return Buffer.from(await page.evaluate(({ color, mime }) => {
