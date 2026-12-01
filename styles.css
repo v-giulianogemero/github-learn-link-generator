@@ -105,8 +105,7 @@ input[type="color"] { padding: 3px; cursor: pointer; }
 .chip.active { background: color-mix(in srgb, var(--accent) 10%, var(--bg)); color: var(--accent); border-color: var(--accent); }
 details summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-bottom: 14px; }
 details:not([open]) > :not(summary) { display: none; }
-#short-status, .studio-card p { overflow-wrap: anywhere; }
-#slug-suggestions button { max-width: 100%; overflow-wrap: anywhere; }
+.studio-card p { overflow-wrap: anywhere; }
 .hint { font-size: 12px; margin: 12px 0 16px; }
 .wide { width: 100%; }
 .preview-card h3 { font-size: 20px; margin: 10px 0; }

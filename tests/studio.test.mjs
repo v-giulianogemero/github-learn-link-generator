@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { emptyState, buildLink, createLink, validateState, parseBackup, toBackup, toCsv, mergeBackup } from "../core.mjs";
-import { DEFAULT_DESIGN, validateDesign, shortCommands, normalizeShort } from "../studio.mjs";
+import { DEFAULT_DESIGN, validateDesign, normalizeShort } from "../studio.mjs";
 import { createQr, contrast } from "../qr.mjs";
 
 const draft = (changes = {}) => ({
@@ -77,18 +77,11 @@ test("new backup preserves styles, presets, preferences and CSV options", () => 
   conflict.presets[0].id = "green";
   assert.throws(() => validateState(conflict), /reserved/);
 });
-test("short-link normalization and observed Slack syntax, without service execution", () => {
+test("historical short-link metadata remains valid for backup compatibility", () => {
   assert.equal(normalizeShort("https://gh.io/example/path"), "example/path");
-  const url = "https://example.com/?x=1#route";
-  assert.deepEqual(shortCommands("example/path", url, "2026-11-01", "2026-11-30", true), {
-    short: "https://gh.io/example/path",
-    create: `.shorten ${url} to example/path`,
-    edit: `.shorten edit https://gh.io/example/path to ${url}`,
-    report: ".shorten report https://gh.io/example/path between 2026-11-01 and 2026-11-30 --datewise",
-  });
-  assert.equal(shortCommands("example", "").report, ".shorten report https://gh.io/example");
   for (const input of ["https://evil.example/slug", "a//b", "../x", "a?b", "a b", "https://gh.io/a#b"]) assert.throws(() => normalizeShort(input));
-  for (const dates of [["2026-11-01", ""], ["2026-11-30", "2026-11-01"], ["2026-02-31", "2026-03-01"]]) assert.throws(() => shortCommands("example", url, ...dates));
+  const link = buildLink(draft({ destination: "https://gh.io/example/path" }), emptyState(), "id");
+  assert.equal(new URL(link.url).hostname, "gh.io");
 });
 test("QR controls validate colors, shapes, bounds and forced capacity without shrinking URLs", () => {
   for (const modules of ["square", "rounded", "extra-rounded", "dots", "classy", "classy-rounded"]) {

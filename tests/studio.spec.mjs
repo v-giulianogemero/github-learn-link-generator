@@ -40,7 +40,7 @@ async function backup(page, data) {
 
 test("parity builder: optional initiative/title, final custom ID, fields, formatting, policies and one-record export", async ({ page }) => {
   await start(page); await fill(page);
-  await page.locator("#link-form summary").filter({ hasText: "Custom parameters, link ID and formatting" }).click();
+  await page.locator("#advanced-settings summary").click();
   await expect(page.locator("#link-id-key")).toHaveValue("learn_link_id");
   await page.locator("#link-id-key").fill("example_id");
   await page.locator("#link-id-value").fill("Example-42");
@@ -74,6 +74,7 @@ test("parity builder: optional initiative/title, final custom ID, fields, format
   expect((await state(page)).links[1]).toEqual(saved.links[0]);
   await page.locator("#new-link").click();
   await page.locator("#destination").fill("https://example.com/?utm_source=Old&utm_medium=email&utm_campaign=old&utm_content=Old+Content&utm_extra=x&tag=1#route");
+  await page.locator("#advanced-settings summary").click();
   await page.locator("#existing-policy").selectOption("keep");
   await expect(page.locator("#preview-url")).toContainText("utm_source=Old");
   await page.locator("#move-existing").click();
@@ -86,44 +87,119 @@ test("parity builder: optional initiative/title, final custom ID, fields, format
   await expect(page.locator("#medium")).toHaveValue("qr");
 });
 
-test("manual short-link commands, paired reports, short QR exports and no service requests", async ({ page }) => {
+test("short-link management is absent from every view; gh.io remains an ordinary HTTPS destination", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
   await start(page); await fill(page);
+  const removed = "#short-slug, #slug-suggestions, #open-short, #short-status, #short-create, #short-edit, #short-report, #copy-create-command, #copy-edit-command, #copy-report-command, #report-start, #report-end, #report-daily, #qr-payload-choice";
+  await expect(page.locator(removed)).toHaveCount(0);
   const requests = [];
   page.on("request", (r) => { if (!r.url().startsWith("blob:")) requests.push(r.url()); });
-  await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => { window.clipboardText = text; } } }); });
-  await page.locator("#short-slug").fill("https://gh.io/example/parity");
-  await expect(page.locator("#short-create")).toContainText(".shorten https://");
-  const url = await page.locator("#preview-url").textContent();
-  await page.locator("#copy-create-command").click();
-  expect(await page.evaluate(() => window.clipboardText)).toBe(`.shorten ${url} to example/parity`);
-  await page.getByText("Retarget or report in Slack", { exact: true }).click();
-  await page.locator("#copy-edit-command").click();
-  expect(await page.evaluate(() => window.clipboardText)).toBe(`.shorten edit https://gh.io/example/parity to ${url}`);
-  await page.locator("#report-start").fill("2026-11-01");
-  await expect(page.locator("#short-report")).toContainText("both report dates");
-  await page.locator("#report-end").fill("2026-11-30");
-  await page.locator("#report-daily").check();
-  await page.locator("#copy-report-command").click();
-  expect(await page.evaluate(() => window.clipboardText)).toBe(".shorten report https://gh.io/example/parity between 2026-11-01 and 2026-11-30 --datewise");
-  await page.locator("#qr-payload-choice").selectOption("short");
-  await expect(page.locator("#qr-payload")).toHaveText("https://gh.io/example/parity");
-  const svg = await download(page, "#qr-result");
-  expect(await decodedSvg(page, svg.bytes, 512)).toBe("https://gh.io/example/parity");
-  const original = (await state(page)).links[0];
-  expect(original.url).toBe(url); expect(original.shortStatus).toBe("unverified");
-  await page.locator('[data-view="history"]').click();
-  await page.getByRole("button", { name: "Copy report", exact: true }).click();
-  expect(await page.evaluate(() => window.clipboardText)).toBe(".shorten report https://gh.io/example/parity");
-  await page.getByRole("button", { name: "QR code", exact: true }).click();
-  expect((await download(page, "#download-qr")).bytes).toEqual(svg.bytes);
+  await page.locator("#destination").fill("https://gh.io/example-route?lang=en#details");
+  await page.locator("#save-link").click();
+  await expect(page.locator("#saved-actions")).toBeVisible();
+  const link = (await state(page)).links[0];
+  expect(new URL(link.url).hostname).toBe("gh.io");
+  expect(new URL(link.url).searchParams.get("utm_campaign")).toBe("example_campaign");
+  expect(link.design.payload).toBe("tagged");
+  expect(link.short).toBe("");
+  expect(await decodedSvg(page, (await download(page, "#qr-result")).bytes)).toBe(link.url);
+  for (const view of ["history", "dashboard", "how-to-use", "initiatives", "builder"]) {
+    await page.locator(`[data-view="${view}"]`).click();
+    await expect(page.locator(`#${view}`)).not.toContainText(/Slack|shorten-chatops|Manual gh.io|Copy report|gh.io candidates|gh.io links|back-half|Retarget or report/i);
+  }
+  await page.locator('[data-view="dashboard"]').click();
+  await page.locator("#dashboard-connect").click();
+  await expect(page.locator("#tracking-dialog")).not.toContainText(/Slack|Copy report|gh.io/i);
+  await page.keyboard.press("Escape");
   expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("historical short QR payloads survive reload, design changes and backup restore; new links always use tagged URLs", async ({ page, browser, baseURL }) => {
+  await start(page);
+  const historical = await page.evaluate(async () => {
+    const { emptyState, createLink } = await import("./core.mjs");
+    const { DEFAULT_DESIGN } = await import("./studio.mjs");
+    const state = emptyState();
+    const design = { ...DEFAULT_DESIGN, payload: "short" };
+    state.settings.design = design;
+    state.presets.push({ id: "historical-style", name: "Historical style", design });
+    createLink(state, {
+      format: 2, recordId: "historical-record", title: "Historical QR",
+      destination: "https://learn.github.com/?topic=example#route", source: "example",
+      medium: "learning_path", campaign: "historical", short: "legacy/qr-2026", design,
+    });
+    return state;
+  });
+  const payload = "https://gh.io/legacy/qr-2026";
+  const original = historical.links[0];
+  expect(original.url).not.toBe(payload);
+  await backup(page, historical); await page.locator("#confirm-import").click();
+  await expect(page.locator("#nav-count")).toHaveText("1");
+  expect((await state(page)).links).toEqual(historical.links);
+  expect((await state(page)).settings).toEqual(historical.settings);
+  await page.reload();
+  expect((await state(page)).settings).toEqual(historical.settings);
+  await page.locator('[data-view="history"]').click();
+  await expect(page.locator(".link-card")).toContainText(`QR encoded URL: ${payload}`);
+  await expect(page.getByRole("button", { name: "Copy report", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "QR code", exact: true }).click();
+  await expect(page.locator("#dialog-qr-payload")).toHaveText(payload);
+  const svg = await download(page, "#download-qr");
+  expect(await decodedSvg(page, svg.bytes)).toBe(payload);
+  const pngFile = await download(page, "#dialog-png");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.locator("#preview-url")).toHaveText(original.url);
+  await expect(page.locator("#qr-payload")).toHaveText(payload);
+  await page.locator("#checker-file").setInputFiles({ name: "historical.png", mimeType: "image/png", buffer: pngFile.bytes });
+  await expect(page.locator("#checker-payload")).toHaveText(payload);
+  expect((await download(page, "#qr-result")).bytes).toEqual(svg.bytes);
+  expect((await state(page)).links).toEqual(historical.links);
+  await page.locator("#qr-preset").selectOption("mono");
+  await expect(page.locator("#qr-payload")).toHaveText(payload);
+  await page.locator("#save-design").click();
+  await expect(page.locator("#notice")).toContainText("QR design updated");
+  const updated = (await state(page)).links[0];
+  expect(updated).toMatchObject({ ...original, design: { ...original.design, colors: { data: "#000000", finder: "#000000", center: "#000000", background: "#ffffff" } } });
+  expect(await decodedSvg(page, (await download(page, "#qr-result")).bytes)).toBe(payload);
+  const exported = JSON.parse((await download(page, "#download-backup")).bytes);
+  await page.locator('[data-view="history"]').click();
+  const csv = (await download(page, "#export-csv")).bytes.toString();
+  expect(csv).toContain(original.url);
+  expect(csv).toContain(payload);
+  expect(csv).toContain('"unverified"');
+  const other = await browser.newContext({ baseURL });
+  try {
+    const target = await other.newPage(); await start(target); await backup(target, exported);
+    await target.locator("#confirm-import").click();
+    await expect(target.locator("#nav-count")).toHaveText("1");
+    expect((await state(target)).links).toEqual(exported.links);
+    expect((await state(target)).presets).toEqual(exported.presets);
+    await target.reload(); await target.locator('[data-view="history"]').click();
+    await target.getByRole("button", { name: "QR code", exact: true }).click();
+    expect(await decodedSvg(target, (await download(target, "#download-qr")).bytes)).toBe(payload);
+  } finally { await other.close(); }
+  await page.getByRole("button", { name: "Duplicate", exact: true }).click();
+  const duplicated = await download(page, "#qr-result");
+  const copy = (await state(page)).links[0];
+  expect(copy.design.payload).toBe("tagged"); expect(copy.short).toBe("");
+  expect(copy.id).not.toBe(original.id);
+  expect(await decodedSvg(page, duplicated.bytes)).toBe(copy.url);
+  await page.locator("#new-link").click(); await fill(page);
+  await page.locator("#qr-preset").selectOption("historical-style");
+  const newSvg = await download(page, "#qr-result");
+  const fresh = (await state(page)).links[0];
+  expect(fresh.design.payload).toBe("tagged"); expect(fresh.short).toBe("");
+  expect(await decodedSvg(page, newSvg.bytes)).toBe(fresh.url);
+  expect((await state(page)).links.find((item) => item.id === original.id)).toEqual(updated);
 });
 
 test("QR styles, themes, output sizes, saved presets, PNG/SVG equality and image clipboard errors", async ({ page }) => {
   test.setTimeout(120000);
   await start(page); await fill(page);
-  await page.locator("#short-slug").fill("example-design");
-  await page.locator("#qr-payload-choice").selectOption("short");
+  const payload = await page.locator("#preview-url").textContent();
   await page.locator("#app-theme").selectOption("dark");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(13, 17, 23)");
@@ -132,21 +208,22 @@ test("QR styles, themes, output sizes, saved presets, PNG/SVG equality and image
     await page.locator("#qr-modules").selectOption(shape);
     const svg = await download(page, "#qr-result");
     const decoded = await decodedSvg(page, svg.bytes);
-    if (["square", "rounded"].includes(shape)) expect(decoded).toBe("https://gh.io/example-design");
-    await expect(page.locator("#qr-quality")).toContainText(`800px: ${decoded === "https://gh.io/example-design" ? "decoded exactly" : "not decoded"}`);
+    if (["square", "rounded"].includes(shape)) expect(decoded).toBe(payload);
+    await expect(page.locator("#qr-quality")).toContainText(`800px: ${decoded === payload ? "decoded exactly" : "not decoded"}`);
     expect((await state(page)).links[0].design.modules).toBe(shape);
   }
   await page.locator("#qr-modules").selectOption("square");
   for (const shape of ["square", "rounded", "circle"]) {
     await page.locator("#qr-finder").selectOption(shape);
     await page.locator("#qr-center").selectOption("circle");
-    expect(await decodedSvg(page, (await download(page, "#qr-result")).bytes)).toBe("https://gh.io/example-design");
+    const decoded = await decodedSvg(page, (await download(page, "#qr-result")).bytes);
+    await expect(page.locator("#qr-quality")).toContainText(`800px: ${decoded === payload ? "decoded exactly" : "not decoded"}`);
+    expect((await state(page)).links[0].design).toMatchObject({ finder: shape, center: "circle" });
   }
   await page.locator("#qr-preset").selectOption("contrast");
   await expect(page.locator("#color-data")).toHaveValue("#14532d");
   await page.locator("#qr-preset").selectOption("mono");
   await expect(page.locator("#color-data")).toHaveValue("#000000");
-  await page.locator("#qr-payload-choice").selectOption("short");
   await page.locator("#qr-theme").selectOption("dark");
   await expect(page.locator("#palette-label")).toContainText("dark");
   await page.locator("#qr-theme").selectOption("light");
@@ -157,7 +234,7 @@ test("QR styles, themes, output sizes, saved presets, PNG/SVG equality and image
     expect(file.bytes.readUInt32BE(16)).toBe(size);
     expect(file.bytes.readUInt32BE(20)).toBe(size);
     await page.locator("#checker-file").setInputFiles({ name: "qr.png", mimeType: "image/png", buffer: file.bytes });
-    await expect(page.locator("#checker-payload")).toHaveText("https://gh.io/example-design");
+    await expect(page.locator("#checker-payload")).toHaveText(payload);
   }
   await page.locator("#save-preset").click();
   await page.locator('#action-fields input[name="name"]').fill("Example mono");
@@ -441,8 +518,7 @@ test("image formats, local SVG bounds, unused-image removal, and corrupted backu
 test("design controls and copy-image bytes persist exactly; invalid style cannot export an older QR", async ({ page }) => {
   await start(page); await fill(page);
   await page.getByText("Center image", { exact: true }).click();
-  await page.locator("#short-slug").fill("example-controls");
-  await page.locator("#qr-payload-choice").selectOption("short");
+  const payload = await page.locator("#preview-url").textContent();
   for (const backdrop of ["none", "rounded", "square", "circle"]) {
     await page.locator("#qr-backdrop").selectOption(backdrop);
     await page.locator("#qr-tint").selectOption(backdrop === "none" ? "original" : backdrop === "rounded" ? "white" : backdrop === "square" ? "black" : "custom");
@@ -451,7 +527,7 @@ test("design controls and copy-image bytes persist exactly; invalid style cannot
     await page.locator("#qr-padding").fill("0.12");
     await page.locator("#qr-logoSize").fill("0.10");
     const svg = await download(page, "#qr-result");
-    expect(await decodedSvg(page, svg.bytes)).toBe("https://gh.io/example-controls");
+    expect(await decodedSvg(page, svg.bytes)).toBe(payload);
     expect((await state(page)).links[0].design).toMatchObject({ backdrop, padding: 0.12, logoSize: 0.1, backdropColor: "#eeeeee" });
   }
   await page.locator("#qr-theme").selectOption("system");
@@ -476,7 +552,7 @@ test("design controls and copy-image bytes persist exactly; invalid style cannot
   });
   await page.locator("#copy-image").click();
   await expect(page.locator("#notice")).toContainText("QR image copied");
-  expect(await page.evaluate(() => window.copiedImage)).toBe("https://gh.io/example-controls");
+  expect(await page.evaluate(() => window.copiedImage)).toBe(payload);
   expect((await state(page)).links).toHaveLength(1);
   await page.locator("#qr-quiet").fill("-1");
   await expect(page.locator("#error")).toContainText("quiet zone");
@@ -493,7 +569,7 @@ test("HTTPS conversion, custom-ID removal, paginated filters and backup conflict
   await expect(page.locator("#preview-message")).toContainText("HTTPS");
   await page.locator("#use-https").click();
   await expect(page.locator("#destination")).toHaveValue("https://example.com/?lang=en#/route?tab=overview");
-  await page.locator("#link-form summary").filter({ hasText: "Custom parameters, link ID and formatting" }).click();
+  await page.locator("#advanced-settings summary").click();
   const firstId = await page.locator("#link-id-value").inputValue();
   await page.locator("#new-id").click();
   await expect(page.locator("#link-id-value")).not.toHaveValue(firstId);

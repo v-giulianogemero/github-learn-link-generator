@@ -1,7 +1,7 @@
 import { buildLink, emptyState, MAX_BACKUP_BYTES, parseBackup, toBackup, toCsv } from "./core.mjs";
 import { Store, DATABASE_NAME } from "./storage.mjs";
 import { createQr } from "./qr.mjs";
-import { DEFAULT_DESIGN, BUILTIN_STYLES, UTM_FIELDS, validateDesign, normalizeShort, shortCommands, safeDestination } from "./studio.mjs";
+import { DEFAULT_DESIGN, BUILTIN_STYLES, UTM_FIELDS, validateDesign, safeDestination } from "./studio.mjs";
 import { logoData, fileCanvas, decodeCanvas, svgCanvas, pngBlob, verifyStoredImage } from "./images.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -153,7 +153,7 @@ function draft() {
     options: { formatting: $("formatting").value, existing: $("existing-policy").value },
     linkId: $("link-id-on").checked ? { key: $("link-id-key").value, value: $("link-id-value").value } : null,
     custom: [...$("custom-parameters").children].map((row) => ({ key: row.querySelector('[data-key]').value, value: row.querySelector('[data-value]').value })),
-    short: $("short-slug").value, design,
+    design: { ...design, payload: "tagged" },
   };
 }
 function currentLink() { return savedLink ?? buildLink(draft(), library, draftId); }
@@ -168,6 +168,24 @@ function updateCampaignHint() {
     node.classList.toggle("active", active);
     node.setAttribute("aria-pressed", String(active));
   }
+}
+
+function updateAdvancedState(reveal = false) {
+  const active = [];
+  const policy = $("existing-policy").value;
+  if (policy !== "legacy") active.push({ replace: "only entered tags replaced", keep: "existing tags kept", strip: "all old UTM tags removed" }[policy]);
+  const formatting = $("formatting").value;
+  if (formatting !== "underscore") active.push(`formatting: ${{ hyphen: "hyphens", trim: "trim only", none: "unchanged" }[formatting]}`);
+  if ($("campaignId").value) active.push("campaign ID set");
+  if (!$("link-id-on").checked) active.push("URL link ID disabled");
+  else if ($("link-id-key").value !== "learn_link_id" || $("link-id-value").value !== draftId) active.push("custom URL link ID");
+  const custom = $("custom-parameters").children.length;
+  if (custom) active.push(`${custom} custom parameter${custom === 1 ? "" : "s"}`);
+  $("advanced-indicator").textContent = active.length ? `Advanced settings active: ${active.join("; ")}.` : "";
+  $("advanced-indicator").hidden = !active.length;
+  $("link-id-key").required = $("link-id-on").checked;
+  $("link-id-value").required = $("link-id-on").checked;
+  if (reveal) $("advanced-settings").open = Boolean(active.length);
 }
 
 function schedulePreview(event) {
@@ -188,6 +206,7 @@ function schedulePreview(event) {
   $("saved-actions").hidden = true;
   $("preview-help").hidden = false;
   updateCampaignHint();
+  updateAdvancedState();
   clearTimeout(previewTimer);
   $("preview-url").textContent = "Complete the required fields to preview your URL.";
   $("preview-title").textContent = $("title").value || "Ready when you are";
@@ -204,7 +223,6 @@ function schedulePreview(event) {
       $("copy-result").disabled = false;
       renderPreviewQr();
     } catch (error) { $("preview-message").textContent = error.message; }
-    updateShort();
   }, 200);
 }
 
@@ -231,7 +249,7 @@ function releaseQr(qr) {
 
 function qrPayload(link, selected) {
   if (selected.payload === "short") {
-    if (!link.short) throw new Error("Enter a gh.io back-half or choose Tagged URL.");
+    if (!link.short) throw new Error("The saved QR target is missing. Restore a complete backup of this record.");
     return `https://gh.io/${link.short}`;
   }
   return link.url;
@@ -257,7 +275,7 @@ async function qrImage(link, selected = link.design ?? DEFAULT_DESIGN) {
 }
 
 function qrHelp(qr) {
-  return `${qr.modules > 77 ? "This long link makes a dense code. Use the SVG at a larger size. " : ""}${qr.modules} modules, level ${qr.correction}. Contrast ${qr.contrast.toFixed(2)}:1; image coverage ${qr.coverage.toFixed(1)}%. ${qr.contrast < 4.5 ? "Low contrast: use high contrast. " : ""}${qr.design.quiet < 4 ? "Use a quiet zone of at least 4. " : ""}${qr.coverage > 4 ? "Large image: scan reliability may suffer. " : ""}${qr.design.payload === "short" ? "Candidate gh.io URL: confirm it exists and points to the right destination. " : ""}Generated locally. Scan-test final size/material before printing.`;
+  return `${qr.modules > 77 ? "This long link makes a dense code. Use the SVG at a larger size. " : ""}${qr.modules} modules, level ${qr.correction}. Contrast ${qr.contrast.toFixed(2)}:1; image coverage ${qr.coverage.toFixed(1)}%. ${qr.contrast < 4.5 ? "Low contrast: use high contrast. " : ""}${qr.design.quiet < 4 ? "Use a quiet zone of at least 4. " : ""}${qr.coverage > 4 ? "Large image: scan reliability may suffer. " : ""}Generated locally. Scan-test final size/material before printing.`;
 }
 
 async function showQr(link, trigger) {
@@ -268,6 +286,7 @@ async function showQr(link, trigger) {
   dialogQr = result;
   $("qr-image").replaceChildren(result.img);
   $("qr-label").textContent = link.title;
+  $("dialog-qr-payload").textContent = result.payload;
   $("qr-help").textContent = qrHelp(result);
   openDialog("qr-dialog", trigger);
 }
@@ -324,7 +343,7 @@ function renderHistory() {
     const top = element("div", "link-top");
     top.append(element("h3", "", link.title), element("span", "badge", link.archived ? "Archived" : link.medium));
     card.append(top, element("div", "meta", `${initiative?.name || "No initiative"} / ${link.source} / ${link.medium} / ${new Date(link.createdAt).toLocaleDateString()}`));
-    if (link.short) card.append(element("p", "hint", `https://gh.io/${link.short} — candidate/existing URL; not verified by this tool.`));
+    if (link.design?.payload === "short" && link.short) card.append(element("p", "hint", `QR encoded URL: ${qrPayload(link, link.design)}`));
     const thumb = element("div", "qr-thumbnail");
     card.append(thumb);
     qrImage(link).then((result) => {
@@ -353,7 +372,6 @@ function renderHistory() {
       element("span", "badge", "Clicks: Not connected"),
       button("Delete", () => promptAction("Delete this library record?", "This permanently removes the local record, not the published URL. Download a backup first.", [], async () => { await store.deleteLink(link.id); await changed(); })),
     );
-    if (link.short) actions.append(button("Copy report", () => copyText(shortCommands(link.short, link.url).report, "Report command")));
     card.append(actions);
     list.append(card);
   }
@@ -442,7 +460,6 @@ function renderDashboard() {
     ["Link clicks", "Unavailable", "Not connected"],
     ["Active", numbers.format(library.links.filter((l) => !l.archived).length), "Not archived"],
     ["Archived", numbers.format(library.links.filter((l) => l.archived).length), "URLs still work"],
-    ["gh.io links", numbers.format(library.links.filter((l) => l.short).length), "Unverified candidates / existing"],
   ];
   $("stats").replaceChildren(...stats.map(([label, value, detail]) => {
     const stat = element("div", "stat");
@@ -483,6 +500,7 @@ function addCustom(key = "", value = "") {
   const row = element("div", "custom-row");
   const k = element("input"), v = element("input");
   k.dataset.key = ""; k.value = key; k.maxLength = 100; k.setAttribute("aria-label", "Custom parameter name");
+  k.required = true;
   v.dataset.value = ""; v.value = value; v.maxLength = 300; v.setAttribute("aria-label", "Custom parameter value");
   row.append(k, v, button("Remove", () => { row.remove(); schedulePreview(); }));
   $("custom-parameters").append(row);
@@ -499,9 +517,9 @@ function loadAdvanced(link, duplicate = false) {
   $("existing-policy").value = link.options?.existing || "legacy";
   $("custom-parameters").replaceChildren();
   for (const item of link.custom || []) addCustom(item.key, item.value);
-  $("short-slug").value = link.short || "";
   design = structuredClone(link.design ?? DEFAULT_DESIGN);
   writeDesign();
+  updateAdvancedState(true);
 }
 function openSaved(link) {
   draftRevision++; clearTimeout(previewTimer);
@@ -512,36 +530,15 @@ function openSaved(link) {
   $("preview-message").textContent = "Saved URL reopened unchanged. Editing builder fields creates a new record; Save QR design updates only its image settings.";
   $("saved-actions").hidden = false; $("preview-help").hidden = true; $("copy-result").disabled = false;
   $("save-link").textContent = "Saved - edit to create another";
-  updateCampaignHint(); updateControls(); updateShort(); showView("builder"); renderPreviewQr();
+  updateCampaignHint(); updateControls(); showView("builder"); renderPreviewQr();
 }
 function newDraft() {
   savedLink = null; draftId = crypto.randomUUID();
-  $("link-form").reset(); $("custom-parameters").replaceChildren(); $("short-slug").value = "";
+  $("link-form").reset(); $("custom-parameters").replaceChildren();
   $("link-id-value").value = draftId; $("campaign").readOnly = false;
+  $("advanced-settings").open = false;
   design = structuredClone(library.settings.design); writeDesign();
   schedulePreview(); showView("builder"); $("destination").focus();
-}
-async function copyText(value, label) {
-  if (!value) throw new Error("Complete the required fields first.");
-  try { await navigator.clipboard.writeText(value); message(`${label} copied.`); }
-  catch { throw new Error("Clipboard access was blocked. Select and copy the displayed text manually."); }
-}
-function updateShort() {
-  let link;
-  try { link = currentLink(); } catch { /* Commands still support reporting without a complete destination. */ }
-  try {
-    const commands = shortCommands($("short-slug").value, link?.url, $("report-start").value, $("report-end").value, $("report-daily").checked);
-    $("short-create").textContent = commands.create || "Complete the link fields first.";
-    $("short-edit").textContent = commands.edit || "Complete the link fields first.";
-    $("short-report").textContent = commands.report;
-    $("short-status").textContent = `${commands.short} — candidate/existing link, unverified. No service request has been made.`;
-    $("open-short").href = commands.short; $("open-short").hidden = false;
-  } catch (error) {
-    for (const id of ["short-create", "short-edit", "short-report"]) $(id).textContent = error.message;
-    $("short-status").textContent = error.message; $("open-short").hidden = true;
-  }
-  const suggestions = [...new Set([link?.campaign, `${link?.campaign || ""}-${link?.content || ""}`, `${link?.campaign || ""}-${link?.medium || ""}`].filter(Boolean).map((v) => v.toLowerCase().replace(/[^a-z0-9._/-]+/g, "-").replace(/^-+|-+$/g, "")))].filter(Boolean);
-  $("slug-suggestions").replaceChildren(...suggestions.map((v) => button(v, () => { $("short-slug").value = v; schedulePreview(); }, "chip")));
 }
 function updateAssets() {
   selectOptions($("qr-preset"), [["green", "GitHub green"], ["contrast", "GitHub green, high contrast"], ["mono", "Mono"], ...library.presets.map((p) => [p.id, p.name])], "Custom design");
@@ -557,13 +554,15 @@ function writePalette() {
 }
 function writeDesign() {
   for (const key of designFields) $(`qr-${key}`).value = design[key];
-  $("qr-payload-choice").value = design.payload;
   writePalette();
 }
+function currentDesign() {
+  // Style changes and imported presets must not retarget an existing QR.
+  return { ...design, payload: savedLink?.design?.payload ?? "tagged" };
+}
 function readDesign() {
-  const next = structuredClone(design);
+  const next = structuredClone(currentDesign());
   for (const key of designFields) next[key] = ["quiet", "logoSize", "padding", "outputSize"].includes(key) ? Number($(`qr-${key}`).value) : $(`qr-${key}`).value;
-  next.payload = $("qr-payload-choice").value;
   return validateDesign(next);
 }
 function invalidateQr() {
@@ -579,7 +578,7 @@ async function renderPreviewQr() {
   $("qr-status").textContent = "Rendering locally...";
   $("qr-status").setAttribute("role", "status");
   try {
-    const link = currentLink(), snapshot = structuredClone(design);
+    const link = currentLink(), snapshot = structuredClone(currentDesign());
     const result = await qrImage(link, snapshot);
     if (version !== renderVersion) { releaseQr(result); return null; }
     savedQr = result;
@@ -737,6 +736,10 @@ $("clear-filters").addEventListener("click", () => {
 $("history-new").addEventListener("click", () => showView("builder"));
 $("refresh-library").addEventListener("click", () => run(refresh));
 $("link-form").addEventListener("input", schedulePreview);
+$("link-form").addEventListener("invalid", (event) => {
+  const panel = event.target.closest("details");
+  if (panel) panel.open = true;
+}, true);
 $("copy-result").addEventListener("click", () => run(async () => copy(await ensureSaved())));
 $("qr-result").addEventListener("click", () => run(() => exportCurrent("svg")));
 $("download-png").addEventListener("click", () => run(() => exportCurrent("png")));
@@ -790,19 +793,9 @@ $("move-existing").addEventListener("click", () => run(() => {
   }
   $("destination").value = url.href; schedulePreview();
 }));
-$("short-slug").addEventListener("input", schedulePreview);
-for (const id of ["report-start", "report-end", "report-daily"]) $(id).addEventListener("input", updateShort);
-for (const [id, key] of [["copy-create-command", "create"], ["copy-edit-command", "edit"], ["copy-report-command", "report"]]) {
-  $(id).addEventListener("click", () => run(async () => {
-    const url = key === "report" ? "" : currentLink().url;
-    const command = shortCommands($("short-slug").value, url, $("report-start").value, $("report-end").value, $("report-daily").checked)[key];
-    await copyText(command, "Slack command");
-  }));
-}
 for (const key of designFields) $(`qr-${key}`).addEventListener("input", () => run(() => {
   invalidateQr(); design = readDesign(); writePalette(); renderPreviewQr();
 }));
-$("qr-payload-choice").addEventListener("input", () => run(() => { design = readDesign(); renderPreviewQr(); }));
 for (const key of ["data", "finder", "center", "background"]) $(`color-${key}`).addEventListener("input", () => {
   design[isQrDark() ? "darkColors" : "colors"][key] = $(`color-${key}`).value;
   renderPreviewQr();
@@ -946,3 +939,4 @@ showView(location.hash.slice(1), false);
 await run(refresh);
 $("link-id-value").value = draftId;
 updateCampaignHint();
+updateAdvancedState();

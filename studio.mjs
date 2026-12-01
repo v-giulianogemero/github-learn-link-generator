@@ -84,20 +84,6 @@ export function normalizeShort(value = "") {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(slug) || slug.includes("//") || slug.split("/").some((v) => !v || v === "." || v === "..")) throw new Error("Back-half: use letters, numbers, hyphens, underscores, dots and single slashes; no empty or dot-only segments.");
   return slug;
 }
-export function shortCommands(slug, url, start = "", end = "", daily = false) {
-  const back = normalizeShort(slug);
-  if (!back) throw new Error("Enter a gh.io back-half first.");
-  const short = `https://gh.io/${back}`;
-  if (Boolean(start) !== Boolean(end)) throw new Error("Choose both report dates, or leave both blank.");
-  for (const date of [start, end].filter(Boolean)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date).toISOString().slice(0, 10) !== date) throw new Error("Invalid report date.");
-  }
-  if (start > end) throw new Error("Report start must not be after end.");
-  return {
-    short, create: url ? `.shorten ${url} to ${back}` : "", edit: url ? `.shorten edit ${short} to ${url}` : "",
-    report: `.shorten report ${short}${start ? ` between ${start} and ${end}` : ""}${daily ? " --datewise" : ""}`,
-  };
-}
 export function buildAdvanced(input, state, id) {
   const initiative = input.initiativeId ? state.initiatives.find((item) => item.id === input.initiativeId) : null;
   if (input.initiativeId && !initiative) throw new Error("Choose an existing initiative.");

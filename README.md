@@ -47,7 +47,12 @@ source to `learning_path`. As with every preset, you can edit the source before
 saving. The channel is also available as a suggestion in the Channel field.
 
 Defaults lowercase values and replace spaces with underscores, with
-`learn_link_id` enabled. Hyphen, trim-only and unchanged formatting are optional.
+`learn_link_id` enabled. The normal form automatically replaces old standard
+tracking tags. **Advanced settings (optional)** starts collapsed and contains
+existing-tag policies, Campaign ID, custom parameters, link-ID settings and
+formatting. Closing it never resets values; a compact summary identifies active
+nondefaults, and reopening a saved link reveals its nondefault settings.
+Hyphen, trim-only and unchanged formatting are optional.
 Add `utm_id`, up to 20 custom parameters, or configure/disable the link-ID key and
 value. Internal record IDs remain independent. Existing-label modes: Learn
 default (replace standard UTMs and Learn ID), replace entered fields only, keep
@@ -93,26 +98,13 @@ The existing-image checker accepts PNG/JPEG/WebP/GIF/SVG locally (GIF first fram
 It displays decoded text and UTM values without navigation; loading a safe HTTPS
 URL into a fresh builder draft requires an explicit action.
 
-## Manual gh.io workflow
+New links and their QR codes use the tagged destination URL. Historical short-link
+metadata remains in storage, JSON backups and CSV exports. Existing saved QR
+targets remain unchanged, including through design-only edits or preset changes.
+The read-only **Encoded URL** displays the actual QR contents. The earlier
+gh.io/Slack controls have been removed; no short-link management is available.
 
-Enter a slug or existing HTTPS gh.io URL. Suggestions and the manual open/check
-link are **not** availability/creation verification; all entries remain
-unverified. Choose Tagged URL or the candidate short URL as the QR payload.
-Verify that a short URL exists and redirects correctly before distributing it.
-The following commands are copied as text, never sent or executed:
-
-```text
-.shorten TAGGED_URL to BACK_HALF
-.shorten edit https://gh.io/BACK_HALF to TAGGED_URL
-.shorten report https://gh.io/BACK_HALF
-.shorten report https://gh.io/BACK_HALF between YYYY-MM-DD and YYYY-MM-DD --datewise
-```
-
-An authorized Slack workspace with shorten-chatops is required. Both report
-dates must be present or both blank. Direct short-link creation/retargeting,
-automatic availability and click-report fetching are unavailable on this static
-public website (also unavailable directly in the reference public Studio).
-No tokens, proxy or service endpoints are included.
+## Destinations and library
 
 All HTTPS hosts are supported, including
 `https://portal.github.partners/#/page/universe-2026`. Tracking parameters are
@@ -135,9 +127,8 @@ create a new ID, or archive and restore records. Archiving does **not** revoke t
 URL. Delete/clear-library require confirmation and remove local records only.
 Initiative metadata is editable but keys are fixed; referenced initiatives
 cannot be deleted. No-initiative links appear in filters and active coverage.
-Dashboard totals include saved/active/archived/initiatives/gh.io and active
-channel/initiative counts, never traffic. Library Copy report generates the
-manual gh.io command.
+Dashboard totals include saved/active/archived/initiatives and active
+channel/initiative counts, never traffic.
 
 ## Your library and backups
 
@@ -158,7 +149,7 @@ Changing the site's origin does not migrate your library; export first and
 import on the new site.
 
 - **Download backup** saves the complete version 2 JSON library, including QR
-  designs, custom fields, short-link candidates, settings, images and presets.
+  designs, custom fields, historical short-link metadata, settings, images and presets.
 - **Import backup** validates a local file and asks before merging. Existing
   records are kept unchanged. Campaign keys are matched, conflicting IDs or QR designs are
   rejected atomically, and repeat imports do not create duplicate links.

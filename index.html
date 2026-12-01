@@ -81,20 +81,17 @@
       </div>
       <div class="card">
         <h3>Advanced URL options</h3>
-        <p><strong>Campaign ID</strong> adds <code>utm_id</code>. Under <strong>Custom parameters, link ID and formatting</strong>, add/remove key-value pairs, disable the link ID, change its parameter name/value, or choose <strong>New ID</strong>. The internal library ID remains separate. Custom keys cannot overwrite the UTM or ID fields.</p>
-        <p><strong>Existing UTM values</strong> offers the Learn default (replace standard labels), replace only entered fields, keep existing values and fill missing ones, or remove all <code>utm_*</code> values before adding your fields. <strong>Move existing UTMs into fields</strong> removes those labels from the destination and populates the form. Unrelated query parameters and full hash routes remain intact.</p>
+        <p>You can leave <strong>Advanced settings (optional)</strong> closed. By default, old standard tracking tags are replaced with the campaign details you enter. Open it only if you need different handling, a <strong>Campaign ID</strong> (<code>utm_id</code>), custom parameters, link-ID options or formatting.</p>
+        <p>Inside that section, <strong>Existing UTM values</strong> can instead replace only entered fields, keep existing values and fill missing ones, or remove all <code>utm_*</code> values before adding your fields. <strong>Move existing UTMs into fields</strong> loads those labels into the form. Closing the section does not reset your choices; a short summary stays visible when custom settings are active. Saved links with custom settings reopen with this section expanded.</p>
+        <p>Custom parameters cannot overwrite UTM or ID fields. The internal library ID is separate from the optional URL ID. Only HTTPS destinations without embedded credentials or nondefault ports are accepted; unrelated query parameters and full hash routes remain intact.</p>
         <p><strong>This link is for QR distribution</strong> explicitly sets Channel to <code>qr</code>. Generating a QR never does this automatically. <strong>New link</strong> starts a fresh draft. Editing builder fields after opening/saving a record creates a new record; use <strong>Edit details</strong> in the library for title/note-only changes.</p>
-      </div>
-      <div class="card">
-        <h3>Short links need an external service</h3>
-        <p>Enter a gh.io back-half or paste an existing HTTPS gh.io URL. Suggestions and <strong>Open gh.io for a manual check</strong> do not prove availability or creation. Copy the create, retarget or report command and paste it into an authorized Slack workspace with shorten-chatops. Reports can include a paired date range and day-by-day output. This tool never sends commands or changes short links itself.</p>
-        <p>Select <strong>Candidate gh.io URL</strong> under <strong>Encode</strong> only after checking that it exists and points to the right destination. Otherwise use <strong>Tagged URL</strong>. The public website cannot directly create/retarget short links, authenticate to Slack, or fetch click reports.</p>
       </div>
       <div class="card">
         <h3>Design, export and check QR images</h3>
         <p>QR theme is independent of <strong>App theme</strong>. Choose System/Light/Dark, a green/high-contrast/Mono preset, or your own colors and shapes. Save/delete custom presets locally. The default border is four modules; smaller borders, low contrast, inverted colors and large logos can fail. The local decoder tests actual pixels at 256, 512 and 800 px and compares the full payload, not just the presence of a QR. A passing result is evidence, not a guarantee for every phone.</p>
         <p>Use the licensed GitHub mark, no logo, or upload/drop/paste a local PNG/JPEG/WebP/SVG up to 10 MB in the focused center-image area. Transparent edges are trimmed; images are flattened to PNG up to 512 px. Active or externally dependent SVG and images above 8192 px per side / 16 megapixels are rejected. Customize backdrop, tint, padding and size. Saved images cannot be deleted while referenced by links, presets or saved preferences.</p>
         <p><strong>Automatic</strong> error correction preserves the 2,200-character URL limit; forcing a higher level may exceed QR capacity and shows an explicit error. Choose 512/800/1024/2048 px for PNG, SVG or image clipboard. <strong>Save QR design to this link</strong> updates design only, never its URL. System-theme designs follow the device; choose Light for stable print colors.</p>
+        <p>New QR codes encode your tagged destination URL. Older saved QR codes retain their original encoded URL, including any historical short URL; changing their design does not retarget them. <strong>Encoded URL</strong> shows the exact QR contents.</p>
         <p><strong>Check an existing QR image</strong> reads local PNG/JPEG/WebP/GIF/SVG (GIF first frame) without uploading it. It displays the decoded payload and UTM values. <strong>Load safe URL into builder</strong> is an explicit action available only for supported HTTPS URLs; the checker never opens arbitrary decoded links.</p>
       </div>
       <div class="card">
@@ -106,7 +103,7 @@
       </div>
       <div class="card">
         <h3>Read the dashboard as inventory</h3>
-        <p><strong>Dashboard</strong> counts saved links, active/archived records, initiatives and gh.io candidates. Channel and initiative coverage use active records, including No initiative. It does <strong>not</strong> report clicks, visitors, or conversions. Link clicks remain <strong>Not connected</strong>. Select <strong>View integration requirements</strong> there to learn about a separate approved analytics or redirect service.</p>
+        <p><strong>Dashboard</strong> counts saved links, active/archived records and initiatives. Channel and initiative coverage use active records, including No initiative. It does <strong>not</strong> report clicks, visitors, or conversions. Link clicks remain <strong>Not connected</strong>. Select <strong>View integration requirements</strong> there to learn about a separate approved analytics or redirect service.</p>
       </div>
     </section>
     <section id="builder" class="view" aria-labelledby="builder-title">
@@ -116,10 +113,9 @@
           <fieldset id="link-fields" disabled>
             <legend class="sr-only">Campaign link details</legend>
             <div class="field"><label for="title">Link name <span>Optional</span></label><input id="title" name="title" placeholder="e.g. Autumn newsletter featured path" maxlength="150"></div>
-            <div class="field"><label for="destination">Destination URL <span>Required</span></label><input id="destination" name="destination" type="url" value="https://learn.github.com/" maxlength="2048" spellcheck="false" aria-describedby="destination-hint" required><small id="destination-hint">Any HTTPS destination, without credentials or nondefault ports. Standard UTMs are replaced by default; query and hash routes stay intact. Check that you trust the destination before sharing.</small><button type="button" id="use-https" class="text-button" hidden>Switch to HTTPS</button></div>
-            <div class="field"><label for="existing-policy">Existing UTM values</label><select id="existing-policy" name="existing"><option value="legacy">Replace all standard labels (Learn default)</option><option value="replace">Replace only fields entered below</option><option value="keep">Keep existing values; fill missing fields</option><option value="strip">Remove all utm_* values, then apply fields</option></select><button type="button" id="move-existing" class="text-button">Move existing UTMs into fields</button></div>
+            <div class="field"><label for="destination">Destination URL <span>Required</span></label><input id="destination" name="destination" type="url" value="https://learn.github.com/" maxlength="2048" spellcheck="false" aria-describedby="destination-hint" required><small id="destination-hint">Use an HTTPS address you trust. Old standard tracking tags are replaced by default.</small><button type="button" id="use-https" class="text-button" hidden>Switch to HTTPS</button></div>
             <div class="field"><div class="label-row"><label for="initiativeId">Initiative <span>Optional</span></label><button type="button" class="text-button" id="add-initiative">+ New initiative</button></div><select id="initiativeId" name="initiativeId" aria-describedby="campaign-hint"><option value="">No initiative</option></select><small id="campaign-hint">An initiative keeps related links under one utm_campaign.</small></div>
-            <div class="two-col"><div class="field"><label for="campaign">Campaign <span>utm_campaign</span></label><input id="campaign" name="campaign" maxlength="100" required><small>Choose an initiative for a fixed key, or enter your own campaign.</small></div><div class="field"><label for="campaignId">Campaign ID <span>utm_id &middot; optional</span></label><input id="campaignId" name="campaignId" maxlength="100"></div></div>
+            <div class="field"><label for="campaign">Campaign <span>utm_campaign</span></label><input id="campaign" name="campaign" maxlength="100" required><small>Choose an initiative for a fixed key, or enter your own campaign.</small></div>
             <div class="field"><p class="field-label">Start with a channel preset</p><div class="presets" role="group" aria-label="Channel presets">
               <button type="button" data-preset="email" class="chip" aria-pressed="true">Email</button><button type="button" data-preset="qr" class="chip" aria-pressed="false">QR code</button><button type="button" data-preset="event" class="chip" aria-pressed="false">Event</button><button type="button" data-preset="social" class="chip" aria-pressed="false">Social</button><button type="button" data-preset="partner" class="chip" aria-pressed="false">Partner</button><button type="button" data-preset="learning_path" class="chip" aria-pressed="false">Learning path</button>
             </div></div>
@@ -133,12 +129,16 @@
               <div class="field"><label for="term">Term <span>utm_term &middot; optional</span></label><input id="term" name="term" maxlength="100" spellcheck="false" placeholder="Optional keyword or segment"></div>
               <div class="field"><label for="notes">Private note <span>Not included in the URL</span></label><textarea id="notes" name="notes" maxlength="500" rows="2" placeholder="Context for your future self"></textarea></div>
             </details>
-            <details><summary>Custom parameters, link ID and formatting</summary>
+            <details id="advanced-settings"><summary>Advanced settings (optional)</summary>
+              <p class="hint">Leave these defaults unchanged for ordinary links. Destinations must use HTTPS without embedded credentials or nondefault ports. Other query parameters and full hash routes are preserved.</p>
+              <div class="field"><label for="existing-policy">Existing UTM values</label><select id="existing-policy" name="existing"><option value="legacy">Replace all standard labels (Learn default)</option><option value="replace">Replace only fields entered in the form</option><option value="keep">Keep existing values; fill missing fields</option><option value="strip">Remove all utm_* values, then apply fields</option></select><button type="button" id="move-existing" class="text-button">Move existing UTMs into fields</button></div>
+              <div class="field"><label for="campaignId">Campaign ID <span>utm_id &middot; optional</span></label><input id="campaignId" name="campaignId" maxlength="100"></div>
               <label class="check"><input id="link-id-on" type="checkbox" checked> Include a unique link ID</label>
-              <div class="two-col"><div class="field"><label for="link-id-key">ID parameter name</label><input id="link-id-key" value="learn_link_id" maxlength="100"></div><div class="field"><label for="link-id-value">ID value</label><input id="link-id-value" maxlength="100"><button type="button" id="new-id" class="text-button">New ID</button></div></div>
+              <div class="two-col"><div class="field"><label for="link-id-key">ID parameter name</label><input id="link-id-key" value="learn_link_id" maxlength="100" required></div><div class="field"><label for="link-id-value">ID value</label><input id="link-id-value" maxlength="100" required><button type="button" id="new-id" class="text-button">New ID</button></div></div>
               <div id="custom-parameters"></div><button type="button" id="add-custom">Add parameter</button>
               <div class="field"><label for="formatting">Value formatting</label><select id="formatting"><option value="underscore">Lowercase, spaces to underscores</option><option value="hyphen">Lowercase, spaces to hyphens</option><option value="trim">Trim spaces only</option><option value="none">Keep exactly as typed</option></select></div>
             </details>
+            <p id="advanced-indicator" class="hint" role="status" hidden></p>
             <p class="hint">Defaults use lowercase and underscores. URLs are public: never include personal information or secrets. Editing builder fields starts a new record; use Edit details in the library for name/note-only changes. Published URLs are not edited.</p>
             <button type="submit" class="primary wide" id="save-link">Generate &amp; save link</button>
           </fieldset>
@@ -146,9 +146,9 @@
         <aside class="preview-column" aria-label="Link preview">
           <div class="card preview-card">
             <div class="eyebrow">YOUR LINK</div><h3 id="preview-title">Ready when you are</h3>
-            <p id="preview-message" role="status">Create an initiative and complete the required fields to preview your link.</p>
+            <p id="preview-message" role="status">Enter a campaign and complete the required fields to preview your link.</p>
             <code id="preview-url" class="url-box" tabindex="0">https://learn.github.com/</code>
-            <div id="saved-qr" hidden><div class="eyebrow">YOUR QR CODE</div><div id="saved-qr-image" class="qr-image"></div><p id="saved-qr-help" class="hint"></p><code id="qr-payload" class="url-box"></code></div>
+            <div id="saved-qr" hidden><div class="eyebrow">YOUR QR CODE</div><div id="saved-qr-image" class="qr-image"></div><p id="saved-qr-help" class="hint"></p><p class="field-label">Encoded URL</p><code id="qr-payload" class="url-box"></code></div>
             <p id="qr-status" role="status"></p><p id="qr-quality" role="status" class="hint"></p>
             <div class="button-row"><button id="copy-result" class="primary" disabled>Copy link</button><button id="qr-result" disabled>Download SVG</button><button id="download-png" disabled>Download PNG</button><button id="copy-image" disabled>Copy image</button></div>
             <div id="saved-actions" hidden><p class="success-text">Saved in this browser. Download a backup to keep a separate copy.</p></div>
@@ -157,23 +157,9 @@
           <div class="card subtle"><h3>A little consistency goes a long way</h3><p><strong>Example initiative:</strong> Autumn learning series</p><p><strong>Source:</strong> community</p><p><strong>Channel:</strong> qr</p><p><strong>Placement:</strong> meetup_poster</p><hr><p>Keep the initiative consistent across email, event, and QR placements. Each saved link gets its own ID.</p></div>
         </aside>
       </div>
-      <div class="card studio-card">
-        <h3>Manual gh.io short link</h3><p>Optional. No short link is created or checked here. An authorized Slack workspace with shorten-chatops is required. Do not share a candidate until you have confirmed it points to your destination.</p>
-        <label for="short-slug">Back-half or existing HTTPS gh.io URL</label><input id="short-slug" maxlength="200" placeholder="example-campaign"><small>Letters, numbers, hyphens, underscores, dots and single slashes.</small>
-        <div id="slug-suggestions" class="button-row"></div><p id="short-status" role="status">No candidate short link.</p>
-        <a id="open-short" target="_blank" rel="noopener noreferrer" hidden>Open gh.io for a manual check</a>
-        <p class="hint">Opening gh.io does not prove availability or creation; results may be cached. Direct creation requires an authorized local app or chatops integration, not this public website.</p>
-        <p class="field-label">Create command</p><code id="short-create" class="url-box"></code><button id="copy-create-command">Copy create command</button>
-        <details><summary>Retarget or report in Slack</summary>
-          <code id="short-edit" class="url-box"></code><button id="copy-edit-command">Copy retarget command</button>
-          <div class="two-col"><div><label for="report-start">Report from</label><input type="date" id="report-start"></div><div><label for="report-end">Report to</label><input type="date" id="report-end"></div></div>
-          <label class="check"><input id="report-daily" type="checkbox"> Day by day</label><code id="short-report" class="url-box"></code><button id="copy-report-command">Copy report command</button>
-        </details>
-      </div>
       <div class="card studio-card" id="qr-designer">
         <h3>Design your QR code</h3><p>Every channel supports QR output. Design controls change the image, not its URL labels. Low contrast, a small border or a large center image can make it unscannable.</p>
-        <div class="three-col">
-          <div class="field"><label for="qr-payload-choice">Encode</label><select id="qr-payload-choice"><option value="tagged">Tagged URL</option><option value="short">Candidate gh.io URL (confirm manually)</option></select></div>
+        <div class="two-col">
           <div class="field"><label for="qr-theme">QR theme (independent of app)</label><select id="qr-theme"><option value="system">System</option><option value="light" selected>Light</option><option value="dark">Dark</option></select></div>
           <div class="field"><label for="qr-preset">Style preset</label><select id="qr-preset"><option value="green">GitHub green</option><option value="contrast">GitHub green, high contrast</option><option value="mono">Mono</option></select></div>
         </div>
@@ -253,12 +239,11 @@
     <p>This tool generates direct destination URLs. It does not run a tracking endpoint, collect clicks, or connect to an analytics service.</p>
     <h3>Report attributed visits</h3><p>A separately approved analytics integration would need to capture UTMs and <code>learn_link_id</code> at the destination, preserve attribution through sign-in, and provide authorized aggregate reporting. Attributed visits are not click counts.</p>
     <h3>Count link opens</h3><p>A separately hosted, approved redirect service could record a request before sending the visitor to the destination. It would need its own privacy, access, retention, and bot-filtering controls. That service is not included here.</p>
-    <p>For gh.io candidates or existing links, use <strong>Copy report</strong> in Link library and paste the command into an authorized shorten-chatops Slack workspace. The website does not fetch reports or verify short-link creation.</p>
     <p class="hint">Existing direct links do not retroactively become tracked redirects. QR URL requests are not the same as camera recognition. Tracking remains Not connected in this tool.</p>
   </dialog>
   <dialog id="qr-dialog" aria-labelledby="qr-title">
     <div class="dialog-heading"><h2 id="qr-title">Your QR code</h2><button data-close="qr-dialog" aria-label="Close">&#215;</button></div>
-    <p id="qr-label"></p><div id="qr-image" class="qr-image"></div><p id="qr-help" class="hint"></p>
+    <p id="qr-label"></p><div id="qr-image" class="qr-image"></div><p id="qr-help" class="hint"></p><p class="field-label">Encoded URL</p><code id="dialog-qr-payload" class="url-box"></code>
     <button id="download-qr" class="primary wide">Download SVG</button>
     <div class="button-row"><button id="dialog-png">Download PNG</button><button id="dialog-copy-image">Copy image</button></div>
   </dialog>
