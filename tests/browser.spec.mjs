@@ -89,7 +89,7 @@ qrTest("automatic branded QR matches the persisted URL for all presets and a cus
   const cases = [
     ["email", "newsletter", "email"], ["qr", "event", "qr"], ["event", "event", "event"],
     ["social", "linkedin", "social"], ["partner", "partner", "referral"],
-    ["learning_path", "learning_path", "learning_path"], [null, "example_custom", "community"],
+    ["learning_path", "learning_path", "learning_path"], ["skills", "skills", "skills"], [null, "example_custom", "community"],
   ];
   const svgs = new Map();
   for (const [preset, source, medium] of cases) {
@@ -123,14 +123,14 @@ qrTest("automatic branded QR matches the persisted URL for all presets and a cus
     expect(await readLibrary(page)).toEqual(state);
   }
   const saved = await readLibrary(page);
-  expect(saved.links).toHaveLength(7);
+  expect(saved.links).toHaveLength(cases.length);
   expect(JSON.parse((await download(page, "#download-backup")).content)).toEqual(saved);
   await page.locator('[data-view="history"]').click();
   const csv = (await download(page, "#export-csv")).content;
   for (const link of saved.links) expect(csv).toContain(`"${link.url}"`);
   expect(requests).toEqual([]);
   await page.reload();
-  await expect(page.locator(".link-card")).toHaveCount(7);
+  await expect(page.locator(".link-card")).toHaveCount(cases.length);
   for (const link of saved.links) {
     const card = page.locator(".link-card").filter({ has: page.getByRole("heading", { name: link.title, exact: true }) });
     await card.getByRole("button", { name: "QR code", exact: true }).click();
@@ -328,7 +328,7 @@ test("guide stays readable and keyboard accessible on mobile and desktop in ligh
   await expect(guide).toBeVisible();
   await expect(guide.getByRole("heading", { name: "How to use", level: 2, exact: true })).toBeVisible();
   await expect(guide.locator("ol > li")).toHaveCount(6);
-  await expect(guide.locator(".guide-channels dt")).toHaveText(["Email", "QR code", "Event", "Social", "Partner", "Learning path"]);
+  await expect(guide.locator(".guide-channels dt")).toHaveText(["Email", "QR code", "Event", "Social", "Partner", "Learning path", "Skills"]);
   await expect(guide).toContainText("does not disable a published URL");
   await expect(guide).toContainText("CSV is not a restorable library backup.");
   for (const colorScheme of ["light", "dark"]) {
@@ -367,7 +367,7 @@ test("first link, presets, validation, QR, copy, inventory, CSV and reload stay 
     if (!request.url().startsWith("blob:")) requests.push({ url: request.url(), method: request.method() });
   });
   await initiative(page);
-  for (const [preset, source, medium] of [["email", "newsletter", "email"], ["qr", "event", "qr"], ["event", "event", "event"], ["social", "linkedin", "social"], ["learning_path", "learning_path", "learning_path"], ["partner", "partner", "referral"]]) {
+  for (const [preset, source, medium] of [["email", "newsletter", "email"], ["qr", "event", "qr"], ["event", "event", "event"], ["social", "linkedin", "social"], ["learning_path", "learning_path", "learning_path"], ["skills", "skills", "skills"], ["partner", "partner", "referral"]]) {
     await page.locator(`[data-preset="${preset}"]`).click();
     await expect(page.locator("#source")).toHaveValue(source);
     await expect(page.locator("#medium")).toHaveValue(medium);
@@ -440,59 +440,91 @@ test("first link, presets, validation, QR, copy, inventory, CSV and reload stay 
   expect(errors).toEqual([]);
 });
 
-test("Learning path preset stays consistent through preview, save, filtering, inventory and backups", async ({ page, browser, baseURL }) => {
-  await start(page);
-  await initiative(page);
-  await save(page, "Existing email link");
-  const existing = (await readLibrary(page)).links[0];
-  const preset = page.getByRole("button", { name: "Learning path", exact: true });
-  await expect(preset).toBeVisible();
-  await expect(page.locator('#mediums option[value="learning_path"]')).toHaveCount(1);
-  await preset.click();
-  await expect(preset).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator('[data-preset="email"]')).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator("#source")).toHaveValue("learning_path");
-  await expect(page.locator("#medium")).toHaveValue("learning_path");
-  await expect(page.locator("#preview-url")).toContainText("utm_source=learning_path&utm_medium=learning_path");
-  await expect(page.locator("#preview-url")).toContainText(`learn_link_id=${await page.locator("#link-id-value").inputValue()}`);
-  await page.locator("#source").fill("Example Path");
-  await expect(page.locator("#preview-url")).toContainText("utm_source=example_path&utm_medium=learning_path");
-  await save(page, "Learning path link");
-  const saved = (await readLibrary(page)).links[0];
-  expect(saved.medium).toBe("learning_path");
-  expect(saved.source).toBe("example_path");
-  expect(new URL(saved.url).searchParams.get("utm_medium")).toBe("learning_path");
-  await expect(page.locator("#preview-url")).toHaveText(saved.url);
-  const backup = await download(page, "#download-backup");
-  expect(JSON.parse(backup.content).links).toEqual([saved, existing]);
-  await page.locator('[data-view="history"]').click();
-  await page.locator("#filter-medium").selectOption("learning_path");
-  await expect(page.locator(".link-card")).toHaveCount(1);
-  await expect(page.locator(".link-card h3")).toHaveText("Learning path link");
-  await expect(page.locator(".link-card .url-box")).toHaveText(saved.url);
-  const csv = await download(page, "#export-csv");
-  expect(csv.content).toContain('"example_path","learning_path"');
-  expect(csv.content).toContain(`"${saved.url}"`);
-  expect(csv.content).toContain(`"${existing.url}"`);
-  await page.locator("#filter-medium").selectOption("email");
-  await expect(page.locator(".link-card h3")).toHaveText("Existing email link");
-  await page.locator('[data-view="dashboard"]').click();
-  await expect(page.getByRole("progressbar", { name: "learning_path: 1 saved links", exact: true })).toHaveAttribute("value", "1");
-  await expect(page.getByRole("progressbar", { name: "email: 1 saved links", exact: true })).toHaveAttribute("value", "1");
-  await expect(page.locator("#stats")).toContainText("Not connected");
-  await page.reload();
-  await expect(page.locator("#nav-count")).toHaveText("2");
-  expect((await readLibrary(page)).links).toEqual([saved, existing]);
-  const context = await browser.newContext({ baseURL });
-  try {
-    const restored = await context.newPage();
-    await start(restored);
-    await chooseBackup(restored, backup.content);
-    await restored.locator("#confirm-import").click();
-    await expect(restored.locator("#notice")).toContainText("Imported 2");
-    expect((await readLibrary(restored)).links).toEqual([saved, existing]);
-  } finally { await context.close(); }
-});
+for (const [name, medium, customSource] of [
+  ["Learning path", "learning_path", "Example Path"],
+  ["Skills", "skills", "Example Skills"],
+]) {
+  test(`${name} preset stays consistent through preview, save, filtering, inventory and backups`, async ({ page, browser, baseURL }) => {
+    await start(page);
+    await initiative(page);
+    await save(page, "Existing email link");
+    const existing = (await readLibrary(page)).links[0];
+    const preset = page.getByRole("button", { name, exact: true });
+    const source = customSource.toLowerCase().replaceAll(" ", "_");
+    await expect(preset).toBeVisible();
+    await expect(page.locator(`#mediums option[value="${medium}"]`)).toHaveCount(1);
+    await preset.click();
+    await expect(preset).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[data-preset="email"]')).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#source")).toHaveValue(medium);
+    await expect(page.locator("#medium")).toHaveValue(medium);
+    await expect(page.locator("#preview-url")).toContainText(`utm_source=${medium}&utm_medium=${medium}`);
+    await expect(page.locator("#preview-url")).toContainText(`learn_link_id=${await page.locator("#link-id-value").inputValue()}`);
+    await page.locator("#medium").fill("Community Class");
+    await expect(preset).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#preview-url")).toContainText("utm_medium=community_class");
+    await preset.click();
+    await page.locator("#source").fill(customSource);
+    await expect(page.locator("#preview-url")).toContainText(`utm_source=${source}&utm_medium=${medium}`);
+    await expect(preset).toHaveAttribute("aria-pressed", "true");
+    await save(page, `${name} link`);
+    const saved = (await readLibrary(page)).links[0];
+    expect(saved.medium).toBe(medium);
+    expect(saved.source).toBe(source);
+    expect(new URL(saved.url).searchParams.get("utm_medium")).toBe(medium);
+    await expect(page.locator("#preview-url")).toHaveText(saved.url);
+    expect(await decodeQr(page, { svg: (await download(page, "#qr-result")).content, size: 512 })).toBe(saved.url);
+    const backup = await download(page, "#download-backup");
+    expect(JSON.parse(backup.content).links).toEqual([saved, existing]);
+    await page.locator('[data-view="history"]').click();
+    await page.locator("#filter-medium").selectOption(medium);
+    await expect(page.locator(".link-card")).toHaveCount(1);
+    await expect(page.locator(".link-card h3")).toHaveText(`${name} link`);
+    await expect(page.locator(".link-card .url-box")).toHaveText(saved.url);
+    const csv = await download(page, "#export-csv");
+    expect(csv.content).toContain(`"${source}","${medium}"`);
+    expect(csv.content).toContain(`"${saved.url}"`);
+    expect(csv.content).toContain(`"${existing.url}"`);
+    await page.locator("#filter-medium").selectOption("email");
+    await expect(page.locator(".link-card h3")).toHaveText("Existing email link");
+    await page.locator('[data-view="dashboard"]').click();
+    await expect(page.getByRole("progressbar", { name: `${medium}: 1 saved links`, exact: true })).toHaveAttribute("value", "1");
+    await expect(page.getByRole("progressbar", { name: "email: 1 saved links", exact: true })).toHaveAttribute("value", "1");
+    await expect(page.locator("#stats")).toContainText("Not connected");
+    await page.reload();
+    await expect(page.locator("#nav-count")).toHaveText("2");
+    expect((await readLibrary(page)).links).toEqual([saved, existing]);
+    const context = await browser.newContext({ baseURL });
+    try {
+      const restored = await context.newPage();
+      await start(restored);
+      await chooseBackup(restored, backup.content);
+      await restored.locator("#confirm-import").click();
+      await expect(restored.locator("#notice")).toContainText("Imported 2");
+      expect((await readLibrary(restored)).links).toEqual([saved, existing]);
+      await restored.reload();
+      await restored.locator('[data-view="history"]').click();
+      await restored.locator("#filter-medium").selectOption(medium);
+      await restored.getByRole("button", { name: "Open", exact: true }).click();
+      await expect(restored.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(restored.locator("#preview-url")).toHaveText(saved.url);
+      expect(await decodeQr(restored, { svg: (await download(restored, "#qr-result")).content, size: 512 })).toBe(saved.url);
+    } finally { await context.close(); }
+    await page.locator('[data-view="history"]').click();
+    await page.locator("#filter-medium").selectOption(medium);
+    await page.getByRole("button", { name: "Duplicate", exact: true }).click();
+    await expect(preset).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#source")).toHaveValue(source);
+    await expect(page.locator("#medium")).toHaveValue(medium);
+    await save(page, `${name} copy`);
+    const current = await readLibrary(page);
+    expect(current.links).toHaveLength(3);
+    expect(current.links.slice(1)).toEqual([saved, existing]);
+    expect(current.links[0].id).not.toBe(saved.id);
+    expect(current.links[0]).toMatchObject({ source, medium });
+    expect(await decodeQr(page, { svg: (await download(page, "#qr-result")).content, size: 512 })).toBe(current.links[0].url);
+  });
+}
 
 for (const destination of [
   "https://portal.github.partners/#/page/universe-2026",

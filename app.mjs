@@ -14,6 +14,7 @@ const presets = {
   social: ["linkedin", "social"],
   partner: ["partner", "referral"],
   learning_path: ["learning_path", "learning_path"],
+  skills: ["skills", "skills"],
 };
 let library = emptyState();
 let libraryReady = false;

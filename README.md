@@ -10,7 +10,7 @@ required. This project is not affiliated with or endorsed by GitHub.
 
 Share the **[How to use guide](https://v-giulianogemero.github.io/github-learn-link-generator/#how-to-use)**
 with teammates for numbered instructions, channel guidance (including Learning
-path), a worked example, QR sharing, library management, backups, and dashboard
+path and Skills), a worked example, QR sharing, library management, backups, and dashboard
 explanations. The example is illustrative; it does not create stored records.
 The navigation is **How to use | Create link | Link library | Initiatives |
 Dashboard**. The main site still opens **Create link** by default; the direct
@@ -18,13 +18,13 @@ guide URL opens **How to use**, including after a refresh.
 
 1. Enter a campaign, or create/select an optional initiative with a fixed campaign key.
 2. Enter any HTTPS destination (`https://learn.github.com/` remains the default),
-   choose an email, QR, event, social, partner, or learning path preset, and describe the placement.
+   choose an email, QR, event, social, partner, learning path, or Skills preset, and describe the placement.
 3. Review the exact URL and green QR preview, then **Generate & save link**.
    The preview already contains the final ID. **Copy link**, **Download SVG**,
    **Download PNG** and **Copy image** also save that record once.
    Scan-test codes before distributing or printing, retaining the white border.
 
-Every saved link gets a QR code, across all six presets and custom channels.
+Every saved link gets a QR code, across all seven presets and custom channels.
 Channels describe distribution/attribution, not which outputs are available.
 Rendering or downloading a QR never switches the medium to `qr`, changes any
 labels or the unique ID, or creates another record. **QR code** in Link library
@@ -42,9 +42,10 @@ people to use. No styling or error correction guarantees universal scanning.
 If QR generation fails, the saved URL remains available; an explicit error
 directs you to retry from Link library instead of saving a duplicate.
 
-The **Learning path** preset sets `utm_medium=learning_path` and defaults the
-source to `learning_path`. As with every preset, you can edit the source before
-saving. The channel is also available as a suggestion in the Channel field.
+The **Learning path** preset defaults both Source and Channel to `learning_path`.
+The **Skills** preset defaults both to `skills` (`utm_source=skills` and
+`utm_medium=skills`). As with every preset, both fields remain editable before
+saving. Both channels are also available as suggestions in the Channel field.
 
 Defaults lowercase values and replace spaces with underscores, with
 `learn_link_id` enabled. The normal form automatically replaces old standard
