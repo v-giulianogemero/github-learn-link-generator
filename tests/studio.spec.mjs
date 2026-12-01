@@ -23,6 +23,18 @@ async function decodedSvg(page, bytes, size = 800) {
     return decodeCanvas(await svgCanvas(svg, size));
   }, { svg: bytes.toString(), size });
 }
+async function decodedPng(page, bytes) {
+  return page.evaluate(async (data) => {
+    const { decodeCanvas } = await import("./images.mjs");
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+    canvas.getContext("2d").drawImage(image, 0, 0);
+    return decodeCanvas(canvas);
+  }, bytes.toString("base64"));
+}
 async function png(page, color = "#c22", mime = "image/png") {
   return Buffer.from(await page.evaluate(({ color, mime }) => {
     const c = document.createElement("canvas"); c.width = c.height = 100;
@@ -153,8 +165,7 @@ test("historical short QR payloads survive reload, design changes and backup res
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page.locator("#preview-url")).toHaveText(original.url);
   await expect(page.locator("#qr-payload")).toHaveText(payload);
-  await page.locator("#checker-file").setInputFiles({ name: "historical.png", mimeType: "image/png", buffer: pngFile.bytes });
-  await expect(page.locator("#checker-payload")).toHaveText(payload);
+  expect(await decodedPng(page, pngFile.bytes)).toBe(payload);
   expect((await download(page, "#qr-result")).bytes).toEqual(svg.bytes);
   expect((await state(page)).links).toEqual(historical.links);
   await page.locator("#qr-preset").selectOption("mono");
@@ -233,8 +244,7 @@ test("QR styles, themes, output sizes, saved presets, PNG/SVG equality and image
     expect(file.name).toMatch(/\.png$/);
     expect(file.bytes.readUInt32BE(16)).toBe(size);
     expect(file.bytes.readUInt32BE(20)).toBe(size);
-    await page.locator("#checker-file").setInputFiles({ name: "qr.png", mimeType: "image/png", buffer: file.bytes });
-    await expect(page.locator("#checker-payload")).toHaveText(payload);
+    expect(await decodedPng(page, file.bytes)).toBe(payload);
   }
   await page.locator("#save-preset").click();
   await page.locator('#action-fields input[name="name"]').fill("Example mono");
@@ -270,8 +280,7 @@ test("safe local logos trim edges, persist in backups, reject active/oversized i
   const original = await state(page);
   expect(original.links[0].design.logo).toBe(image.id);
   expect(await decodedSvg(page, svg.bytes)).toBe(original.links[0].url);
-  await page.locator("#checker-file").setInputFiles({ name: "export.svg", mimeType: "image/svg+xml", buffer: svg.bytes });
-  await expect(page.locator("#checker-payload")).toHaveText(original.links[0].url);
+  await expect(page.locator("#qr-quality")).toContainText("800px: decoded exactly");
   const data = (await download(page, "#download-backup")).bytes;
   const other = await browser.newContext({ baseURL });
   try {
@@ -322,30 +331,38 @@ test("safe local logos trim edges, persist in backups, reject active/oversized i
   expect(requests).toEqual([]);
 });
 
-test("checker distinguishes payload text, unsafe URLs, unsupported images and explicit safe loading", async ({ page }) => {
+test("uploaded QR checker is absent while generation, automatic scan checks and library exports still work", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
   await start(page); await fill(page);
-  const svg = await download(page, "#qr-result");
-  await page.locator("#checker-file").setInputFiles({ name: "example.svg", mimeType: "image/svg+xml", buffer: svg.bytes });
+  await expect(page.locator("#qr-checker, [id^='checker-']")).toHaveCount(0);
+  await expect(page.locator("#advanced-settings")).not.toHaveAttribute("open");
+  await expect(page.locator("#qr-designer")).toBeVisible();
+  await page.locator("#save-link").click();
+  await expect(page.locator("#saved-actions")).toBeVisible();
   const original = (await state(page)).links[0];
-  await expect(page.locator("#checker-payload")).toHaveText(original.url);
-  await expect(page.locator("#checker-fields")).toContainText("utm_campaign");
-  await page.locator("#checker-load").click();
-  await expect(page.locator("#campaign")).toHaveValue(original.campaign);
-  expect((await state(page)).links).toHaveLength(1);
-  for (const text of ["Not a URL", "javascript:alert(1)"]) {
-    const code = await page.evaluate(async (text) => {
-      const { qrcode } = await import("./vendor/qrcode.mjs"); const qr = qrcode(0, "M"); qr.addData(text); qr.make();
-      return qr.createSvgTag({ cellSize: 10, margin: 40 });
-    }, text);
-    await page.locator("#checker-file").setInputFiles({ name: "text.svg", mimeType: "image/svg+xml", buffer: Buffer.from(code) });
-    await expect(page.locator("#checker-payload")).toHaveText(text);
-    await expect(page.locator("#checker-load")).not.toBeVisible();
-    await expect(page.locator("#checker-status")).toContainText("not a supported safe HTTPS");
+  const svg = (await download(page, "#qr-result")).bytes;
+  expect(await decodedSvg(page, svg)).toBe(original.url);
+  expect(await decodedPng(page, (await download(page, "#download-png")).bytes)).toBe(original.url);
+  for (const size of [256, 512, 800]) {
+    const decoded = await decodedSvg(page, svg, size);
+    if (size >= 512) expect(decoded).toBe(original.url);
+    await expect(page.locator("#qr-quality")).toContainText(`${size}px: ${decoded === original.url ? "decoded exactly" : "not decoded"}`);
   }
-  await page.locator("#checker-file").setInputFiles({ name: "blank.png", mimeType: "image/png", buffer: await png(page) });
-  await expect(page.locator("#checker-status")).toContainText("No QR code decoded");
-  await page.locator("#checker-file").setInputFiles({ name: "bad.txt", mimeType: "text/plain", buffer: Buffer.from("abc") });
-  await expect(page.locator("#checker-status")).toContainText("Unsupported image format");
+  await page.locator('[data-view="how-to-use"]').click();
+  await expect(page.locator("#how-to-use")).not.toContainText(/Check an existing QR image|Load safe URL into builder|image checker/i);
+  await expect(page.locator("#how-to-use")).toContainText("256, 512 and 800 px");
+  await page.locator('[data-view="builder"]').click();
+  await page.getByText("Center image", { exact: true }).click();
+  await expect(page.locator("#logo-file")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("#title")).toBeEnabled();
+  await expect(page.locator("#qr-checker, [id^='checker-']")).toHaveCount(0);
+  await page.locator('[data-view="history"]').click();
+  await page.getByRole("button", { name: "QR code", exact: true }).click();
+  expect(await decodedSvg(page, (await download(page, "#download-qr")).bytes)).toBe(original.url);
+  expect((await state(page)).links).toEqual([original]);
+  expect(errors).toEqual([]);
 });
 
 test("library and initiative metadata, deletion confirmations, dashboard no-initiative and migration preserve URLs", async ({ page }) => {
@@ -494,25 +511,14 @@ test("image formats, local SVG bounds, unused-image removal, and corrupted backu
   await expect(page.locator("#error")).toContainText("unescaped");
   await page.locator("#logo-file").setInputFiles({ name: "large.png", mimeType: "image/png", buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
   await expect(page.locator("#error")).toContainText("10 MB");
+  await page.locator("#logo-file").setInputFiles({ name: "bad.txt", mimeType: "text/plain", buffer: Buffer.from("abc") });
+  await expect(page.locator("#error")).toContainText("Unsupported image format");
   const data = await state(page);
   const truncated = (await png(page)).subarray(0, 33);
   await backup(page, { ...data, images: [{ id: "broken", name: "Broken", data: `data:image/png;base64,${truncated.toString("base64")}` }] });
   await expect(page.locator("#error")).toContainText("cannot be decoded");
   await expect(page.locator("#import-dialog")).not.toBeVisible();
   expect(await state(page)).toEqual(data);
-  const gif = await page.evaluate(async () => {
-    const { qrcode } = await import("./vendor/qrcode.mjs"), qr = qrcode(0, "M");
-    qr.addData("https://learn.github.com/?utm_source=example"); qr.make();
-    return qr.createDataURL(8, 32).split(",")[1];
-  });
-  await page.locator("#checker-file").setInputFiles({ name: "example.gif", mimeType: "image/gif", buffer: Buffer.from(gif, "base64") });
-  await expect(page.locator("#checker-payload")).toHaveText("https://learn.github.com/?utm_source=example");
-  const jpeg = await page.evaluate(async () => {
-    const { createQr } = await import("./qr.mjs"), { svgCanvas } = await import("./images.mjs");
-    return (await svgCanvas(createQr("https://learn.github.com/").svg, 800)).toDataURL("image/jpeg").split(",")[1];
-  });
-  await page.locator("#checker-file").setInputFiles({ name: "example.jpg", mimeType: "image/jpeg", buffer: Buffer.from(jpeg, "base64") });
-  await expect(page.locator("#checker-payload")).toHaveText("https://learn.github.com/");
 });
 
 test("design controls and copy-image bytes persist exactly; invalid style cannot export an older QR", async ({ page }) => {
@@ -546,7 +552,7 @@ test("design controls and copy-image bytes persist exactly; invalid style cannot
       write: async ([item]) => {
         const blob = await item.getType("image/png");
         const { fileCanvas, decodeCanvas } = await import("./images.mjs");
-        window.copiedImage = decodeCanvas(await fileCanvas(new File([blob], "copied.png", { type: "image/png" }), true));
+        window.copiedImage = decodeCanvas(await fileCanvas(new File([blob], "copied.png", { type: "image/png" })));
       },
     } });
   });

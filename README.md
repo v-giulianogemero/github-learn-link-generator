@@ -67,7 +67,7 @@ only when explicitly selected; image generation never changes it.
 updates only image settings. Download/copy again without edits does not create
 another record. Titles/notes are optional. **New link** starts a fresh draft.
 
-## QR studio and image checker
+## QR studio
 
 App theme and QR theme each support System/Light/Dark independently. QR themes
 have separate light/dark palettes. Built-in green/high-contrast/Mono styles and
@@ -94,9 +94,6 @@ images cannot be deleted while used by records, presets or saved preferences.
 PNG/SVG/image clipboard use the selected 512/800/1024/2048 px size. Export snapshots
 are guarded against stale URL/style changes. Image clipboard depends on browser
 support and permission; failures are explicit, with downloads as an alternative.
-The existing-image checker accepts PNG/JPEG/WebP/GIF/SVG locally (GIF first frame).
-It displays decoded text and UTM values without navigation; loading a safe HTTPS
-URL into a fresh builder draft requires an explicit action.
 
 New links and their QR codes use the tagged destination URL. Historical short-link
 metadata remains in storage, JSON backups and CSV exports. Existing saved QR
@@ -236,7 +233,7 @@ responsive layouts, guide navigation and example accuracy, and the absence of
 campaign-data network requests.
 
 The Apache-2.0 jsQR 1.4.0 decoder is pinned to its official repository commit and
-bundled locally for quality checks/checker. Its license and SHA-256 are in
+bundled locally for automatic checks of generated QR codes. Its license and SHA-256 are in
 `vendor/jsqr-LICENSE` and `dependencies.json`. Test decoding also uses the pinned
 independent package. No reference Studio application source or branding was copied.
 

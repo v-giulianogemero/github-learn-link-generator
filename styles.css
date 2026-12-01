@@ -96,7 +96,6 @@ small { display: block; font-size: 12px; margin-top: 6px; }
 .danger { color: var(--red); margin-top: 16px; }
 .qr-thumbnail { float: right; width: 96px; margin: 8px; font-size: 11px; }
 .qr-thumbnail img { width: 96px; height: 96px; }
-#checker-fields dd { overflow-wrap: anywhere; }
 #qr-quality, #qr-status { overflow-wrap: anywhere; }
 #action-fields label { margin: 14px 0; }
 input[type="color"] { padding: 3px; cursor: pointer; }

@@ -36,7 +36,6 @@ export function sanitizeSvg(source) {
 function rasterDimensions(bytes, mime) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (mime === "image/png" && bytes.length >= 24 && v.getUint32(0) === 0x89504e47 && v.getUint32(4) === 0x0d0a1a0a) return dimensions(v.getUint32(16), v.getUint32(20));
-  if (mime === "image/gif" && bytes.length >= 10 && String.fromCharCode(...bytes.slice(0, 3)) === "GIF") return dimensions(v.getUint16(6, true), v.getUint16(8, true));
   if (mime === "image/jpeg" && bytes[0] === 255 && bytes[1] === 216) {
     let i = 2;
     while (i + 9 < bytes.length) {
@@ -57,10 +56,10 @@ function rasterDimensions(bytes, mime) {
   }
   throw new Error("Invalid or unsupported image header. Use PNG, JPEG, WebP, or a supported static SVG.");
 }
-export async function fileCanvas(file, checker = false) {
+export async function fileCanvas(file) {
   if (!file || file.size > MAX_FILE) throw new Error("Choose an image up to 10 MB.");
-  const mime = file.type || ({ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", svg: "image/svg+xml", gif: "image/gif" })[file.name.split(".").at(-1).toLowerCase()];
-  if (!["image/png", "image/jpeg", "image/webp", "image/svg+xml", ...(checker ? ["image/gif"] : [])].includes(mime)) throw new Error(`Unsupported image format. Use PNG, JPEG, WebP or SVG${checker ? ", or GIF (first frame)" : ""}.`);
+  const mime = file.type || ({ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", svg: "image/svg+xml" })[file.name.split(".").at(-1).toLowerCase()];
+  if (!["image/png", "image/jpeg", "image/webp", "image/svg+xml"].includes(mime)) throw new Error("Unsupported image format. Use PNG, JPEG, WebP or SVG.");
   let blob = file, size;
   if (mime === "image/svg+xml") {
     const safe = sanitizeSvg(await file.text());
@@ -71,7 +70,7 @@ export async function fileCanvas(file, checker = false) {
     img.src = objectUrl;
     await img.decode();
     size = dimensions(img.naturalWidth, img.naturalHeight);
-    const scale = Math.min(1, (checker ? 2048 : 1024) / Math.max(size.width, size.height));
+    const scale = Math.min(1, 1024 / Math.max(size.width, size.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(size.width * scale)); canvas.height = Math.max(1, Math.round(size.height * scale));
     canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);

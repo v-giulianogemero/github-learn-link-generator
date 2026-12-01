@@ -2,7 +2,7 @@ import { buildLink, emptyState, MAX_BACKUP_BYTES, parseBackup, toBackup, toCsv }
 import { Store, DATABASE_NAME } from "./storage.mjs";
 import { createQr } from "./qr.mjs";
 import { DEFAULT_DESIGN, BUILTIN_STYLES, UTM_FIELDS, validateDesign, safeDestination } from "./studio.mjs";
-import { logoData, fileCanvas, decodeCanvas, svgCanvas, pngBlob, verifyStoredImage } from "./images.mjs";
+import { logoData, decodeCanvas, svgCanvas, pngBlob, verifyStoredImage } from "./images.mjs";
 
 const $ = (id) => document.getElementById(id);
 const store = new Store();
@@ -37,8 +37,6 @@ let renderVersion = 0;
 let renderTimer;
 let savePromise;
 let actionHandler;
-let checkerUrl = null;
-let checkerVersion = 0;
 let logoVersion = 0;
 let backupVersion = 0;
 const thumbnailUrls = new Set();
@@ -693,27 +691,6 @@ function dropArea(id, handler) {
     if (file) { event.preventDefault(); run(() => handler(file)); }
   });
 }
-async function checkImage(file) {
-  const version = ++checkerVersion;
-  checkerUrl = null; $("checker-load").hidden = true; $("checker-payload").hidden = true; $("checker-fields").replaceChildren();
-  $("checker-status").textContent = "Decoding locally...";
-  try {
-    const canvas = await fileCanvas(file, true);
-    if (version !== checkerVersion) return;
-    const payload = decodeCanvas(canvas);
-    if (!payload) { $("checker-status").textContent = "No QR code decoded. Try a clearer, larger image."; return; }
-    $("checker-payload").textContent = payload; $("checker-payload").hidden = false;
-    $("checker-status").textContent = "Decoded locally. Nothing has been opened or uploaded.";
-    try {
-      const url = safeDestination(payload);
-      checkerUrl = url.href; $("checker-load").hidden = false;
-      for (const [key, value] of url.searchParams) if (key.startsWith("utm_") || key.includes("link_id")) $("checker-fields").append(element("dt", "", key), element("dd", "", value));
-    } catch { $("checker-status").textContent += " This is not a supported safe HTTPS destination; it cannot be loaded into the builder."; }
-  } catch (error) {
-    if (version === checkerVersion) $("checker-status").textContent = `Image check failed: ${error.message}`;
-  }
-}
-
 document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => showView(tab.dataset.view)));
 window.addEventListener("popstate", () => showView(location.hash.slice(1), false));
 window.addEventListener("hashchange", () => showView(location.hash.slice(1), false));
@@ -835,16 +812,6 @@ $("remove-image").addEventListener("click", () => {
   promptAction("Remove saved image?", "Images referenced by a saved link, preset or saved preference cannot be removed. Choose No image to stop using it on a new draft.", [], async () => {
     await store.deleteAsset("images", id); design.logo = "none"; await changed(); writeDesign(); renderPreviewQr();
   });
-});
-$("checker-file").addEventListener("change", () => {
-  const file = $("checker-file").files[0]; $("checker-file").value = "";
-  if (file) checkImage(file);
-});
-dropArea("checker-drop", checkImage);
-$("checker-load").addEventListener("click", () => {
-  if (!checkerUrl) return;
-  newDraft(); $("destination").value = checkerUrl; $("move-existing").click();
-  message("Decoded HTTPS URL loaded into a new draft. Review every field; nothing was opened or saved.");
 });
 $("clear-library").addEventListener("click", () => promptAction("Clear all saved links?", "Permanently remove every saved/archived link in this browser. Initiatives, images and presets are retained. Published URLs still work. Download a JSON backup first.", [], async () => { await store.clearLinks(); await changed(); }));
 systemTheme.addEventListener("change", () => { if (design.theme === "system") { writePalette(); renderPreviewQr(); } });
